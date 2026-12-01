@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.7.0](https://github.com/alvinmr/macfan/compare/v0.6.0...v0.7.0) (2026-12-01)
+
+
+### Features
+
+* compare cooling with the weeks before, and fold Insights into Overview ([d1e31a4](https://github.com/alvinmr/macfan/commit/d1e31a423e285ef22d06da16049ea161dd87042c))
+
+
+### Bug Fixes
+
+* build without warnings on the CI toolchain ([cbc1b87](https://github.com/alvinmr/macfan/commit/cbc1b878e1f1cb4464aaf0dccb95020924652a08))
+* count copies of one tool as one app, and Homebrew tools as yours ([6b6614b](https://github.com/alvinmr/macfan/commit/6b6614b6f9b7e579a608850446b241a41a9bd70a))
+
 ## [0.6.0](https://github.com/alvinmr/macfan/compare/v0.5.0...v0.6.0) (2026-12-01)
 
 
