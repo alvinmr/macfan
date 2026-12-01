@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.6.0](https://github.com/alvinmr/macfan/compare/v0.5.0...v0.6.0) (2026-12-01)
+
+
+### Features
+
+* diagnostics export, tested Macs, stable data and accessibility ([5ba3064](https://github.com/alvinmr/macfan/commit/5ba3064dd6bd8232719da93dc6be69230cbd70e6))
+
+
+### Bug Fixes
+
+* keep MacFan reachable when it isn't in the Dock ([8977a81](https://github.com/alvinmr/macfan/commit/8977a8114d6a2e1d93211622fce6d0358ab7f750))
+
 ## [0.5.0](https://github.com/alvinmr/macfan/compare/v0.4.0...v0.5.0) (2026-12-01)
 
 
