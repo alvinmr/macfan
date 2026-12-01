@@ -66,7 +66,10 @@ Private symbols are bound with `__asm` labels so they never collide with IOKit's
   only samples while a view showing the result is on screen, or during a hot moment.
 - **Insights** — `HotMomentRecorder` (pure: snapshots → hot moments with culprits),
   `CoolingSampler` and `CoolingLog` (pure: steady one-minute samples → daily averages per
-  workload band and `CoolingController`, macOS or one exact Smart Curve), `InsightsFile` (one JSON file in Application Support).
+  workload band and `CoolingController`, macOS or one exact Smart Curve),
+  `CoolingComparison` (the last 7 days against the days before, band by band: usual,
+  warmer, or fans working harder), `InsightsFile` (one JSON file in Application Support).
+  The app shows them as one card on Overview, and only when there's something to say.
 - **Logging** — `CSVLogger` (actor).
 - **Diagnostics** — `DiagnosticsReport`: the Mac, every sensor and fan, and the raw SMC
   fan and temperature keys as plain text, for bug reports (Help → Export Diagnostics…,

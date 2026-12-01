@@ -71,14 +71,12 @@
   points to draw your own), *Fixed Speed* and *Full Speed*.
 - Switch modes on their own when you plug in or unplug.
 
-**Insights**
-- *Hot moments*: each time your Mac ran hot or throttled, and which apps were busy.
-- *Cooling Health*: learns how your Mac normally cools over two weeks, then flags when
-  it gets worse, the usual sign of dust in the vents. Kept only on your Mac.
-
-<p align="center">
-  <img src="docs/images/insights.png" width="760" alt="Cooling Health learning how the Mac normally cools">
-</p>
+**Noticed over time** (on Overview, only once there's something to say)
+- *Cooling Health*: compares this week with the weeks before, for the same kind of work,
+  and tells you when your Mac runs warmer or its fans work harder than they used to,
+  the usual sign of dust in the vents. It learns quietly for about ten days first.
+- *Hot moments*: when your Mac ran hot or slowed itself down this week, and which apps
+  were busy. Both are kept only on your Mac.
 
 **Everyday**
 - Menu bar with temperature, fan speed or both; pin any sensor there or in the sidebar.

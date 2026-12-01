@@ -305,3 +305,68 @@ struct InsightsStorageTests {
         #expect(try String(contentsOf: setAside, encoding: .utf8) == newer, "Saving afterwards doesn't touch it")
     }
 }
+
+@Suite("Cooling comparison")
+struct CoolingComparisonTests {
+    private let calendar: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        return calendar
+    }()
+    private let now = Date(timeIntervalSinceReferenceDate: 800_000_000)
+
+    /// `minutes` of steady work per day, `daysAgo` days before `now`.
+    private func log(_ days: [(daysAgo: Int, load: Double, rise: Double, rpm: Double?)], minutes: Int = 30) -> CoolingLog {
+        var log = CoolingLog()
+        for day in days {
+            let date = calendar.date(byAdding: .day, value: -day.daysAgo, to: now)!
+            for minute in 0..<minutes {
+                log.add(CoolingSample(date: date.addingTimeInterval(Double(minute) * 60 - 3600), load: day.load, rise: day.rise, fanRPM: day.rpm),
+                        kind: .watts, calendar: calendar)
+            }
+        }
+        return log
+    }
+
+    private func weeks(usual: (rise: Double, rpm: Double?), recent: (rise: Double, rpm: Double?), load: Double = 12) -> CoolingLog {
+        log((7...20).map { ($0, load, usual.rise, usual.rpm) } + (0...4).map { ($0, load, recent.rise, recent.rpm) })
+    }
+
+    @Test func `nothing to say until there are enough days`() {
+        let tooNew = log((0...5).map { ($0, 12, 30, 2000) })
+        #expect(tooNew.comparison(under: .macOS, now: now, calendar: calendar) == nil)
+        let noRecentUse = log((7...20).map { ($0, 12, 30, 2000) })
+        #expect(noRecentUse.comparison(under: .macOS, now: now, calendar: calendar) == nil)
+    }
+
+    @Test func `the same cooling is usual`() throws {
+        let comparison = try #require(weeks(usual: (30, 2000), recent: (31, 2050)).comparison(under: .macOS, now: now, calendar: calendar))
+        #expect(comparison.verdict == .usual)
+        #expect(abs(comparison.riseChange - 1) < 0.001)
+        #expect(comparison.usualDays == 14)
+        #expect(comparison.recentDays == 5)
+    }
+
+    @Test func `running warmer for the same work is flagged`() throws {
+        let comparison = try #require(weeks(usual: (30, 2000), recent: (36, 2000)).comparison(under: .macOS, now: now, calendar: calendar))
+        #expect(comparison.verdict == .warmer)
+        #expect(abs(comparison.riseChange - 6) < 0.001)
+    }
+
+    @Test func `fans spinning faster to stay as cool is flagged`() throws {
+        let comparison = try #require(weeks(usual: (30, 2000), recent: (31, 2500)).comparison(under: .macOS, now: now, calendar: calendar))
+        #expect(comparison.verdict == .fansWorkingHarder)
+        #expect(abs((comparison.rpmChange ?? 0) - 0.25) < 0.001)
+    }
+
+    @Test func `different work isn't compared`() {
+        // The recent week only did heavy work the weeks before never did: no common ground.
+        let log = log((7...20).map { ($0, 8, 30, 2000) } + (0...4).map { ($0, 40, 60, 5000) })
+        #expect(log.comparison(under: .macOS, now: now, calendar: calendar) == nil)
+    }
+
+    @Test func `each controller is compared with itself`() {
+        let curve = CoolingController.curve(CurvePreset.quiet.curve!, source: .hottestCPU)
+        #expect(weeks(usual: (30, 2000), recent: (30, 2000)).comparison(under: curve, now: now, calendar: calendar) == nil)
+    }
+}

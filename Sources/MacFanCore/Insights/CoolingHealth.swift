@@ -9,7 +9,7 @@ public enum CoolingController: Hashable, Sendable {
     case curve(FanCurve, source: TemperatureSource)
 
     /// Stable across launches, for storing with the log.
-    var key: String {
+    public var key: String {
         switch self {
         case .macOS:
             "macOS"
@@ -290,5 +290,100 @@ public struct CoolingLog: Codable, Hashable, Sendable {
     public func hasLearnedOtherCurve(than controller: CoolingController) -> Bool {
         let key = controller.key
         return entries.contains { $0.controller != key && $0.controller != CoolingController.macOS.key }
+    }
+}
+
+/// How the last week's cooling compares with the weeks before, at the same workloads.
+///
+/// Workloads are compared band by band (say 10–15 W), so a week of video calls isn't held
+/// against a month of builds. Each band counts by its smaller side's minutes.
+public struct CoolingComparison: Hashable, Sendable {
+    public enum Verdict: Hashable, Sendable {
+        /// Within the usual range.
+        case usual
+        /// Warmer than usual for the same work: dust, a tired fan, or a warmer room.
+        case warmer
+        /// About as warm, but only because the fans now spin faster to manage it.
+        case fansWorkingHarder
+    }
+
+    /// Recent minus usual, in °C above the air, for the same workloads.
+    public let riseChange: Double
+    /// Recent fan speed over usual, minus one (0.2 is 20% faster). `nil` without fans.
+    public let rpmChange: Double?
+    public let recentDays: Int
+    public let usualDays: Int
+
+    /// Smaller changes are weather, the room and how the Mac sat on the desk.
+    public static let warmerThreshold = 4.0
+    public static let fanThreshold = 0.15
+
+    public var verdict: Verdict {
+        if riseChange >= Self.warmerThreshold { return .warmer }
+        if let rpmChange, rpmChange >= Self.fanThreshold, riseChange > -2 { return .fansWorkingHarder }
+        return .usual
+    }
+}
+
+extension CoolingLog {
+    /// The last `recentDays` against everything before them.
+    public static let recentDays = 7
+    /// Below this the comparison isn't trustworthy yet.
+    public static let minimumUsualDays = 7
+    public static let minimumRecentDays = 3
+    /// Minutes each side needs in a band for that band to count, and in all for any verdict.
+    public static let minimumBandMinutes = 10
+    public static let minimumOverlapMinutes = 60
+
+    /// `nil` while there isn't enough to compare: about ten days of normal use under one
+    /// controller, with the recent days doing some of the same kinds of work as before.
+    public func comparison(under controller: CoolingController, now: Date = Date(), calendar: Calendar = .current) -> CoolingComparison? {
+        let key = controller.key
+        let today = calendar.startOfDay(for: now)
+        guard let recentStart = calendar.date(byAdding: .day, value: -(Self.recentDays - 1), to: today) else { return nil }
+        let ours = entries.filter { $0.controller == key }
+        let recent = ours.filter { $0.day >= recentStart }
+        let usual = ours.filter { $0.day < recentStart }
+
+        func days(_ entries: [Entry]) -> Int {
+            Dictionary(grouping: entries, by: \.day).values.filter { $0.map(\.minutes).reduce(0, +) >= 10 }.count
+        }
+        let recentDays = days(recent), usualDays = days(usual)
+        guard recentDays >= Self.minimumRecentDays, usualDays >= Self.minimumUsualDays else { return nil }
+
+        struct Band { var minutes = 0, rise = 0.0, rpmMinutes = 0, rpm = 0.0 }
+        func bands(_ entries: [Entry]) -> [Int: Band] {
+            entries.reduce(into: [:]) { bands, entry in
+                bands[entry.band, default: Band()].minutes += entry.minutes
+                bands[entry.band, default: Band()].rise += entry.riseTotal
+                bands[entry.band, default: Band()].rpmMinutes += entry.rpmMinutes
+                bands[entry.band, default: Band()].rpm += entry.rpmTotal
+            }
+        }
+        let then = bands(usual), now = bands(recent)
+
+        var weight = 0.0, riseChange = 0.0, rpmWeight = 0.0, rpmChange = 0.0
+        for (band, recentBand) in now {
+            guard let usualBand = then[band],
+                  recentBand.minutes >= Self.minimumBandMinutes, usualBand.minutes >= Self.minimumBandMinutes else { continue }
+            let w = Double(min(recentBand.minutes, usualBand.minutes))
+            weight += w
+            riseChange += w * (recentBand.rise / Double(recentBand.minutes) - usualBand.rise / Double(usualBand.minutes))
+            if recentBand.rpmMinutes >= Self.minimumBandMinutes, usualBand.rpmMinutes >= Self.minimumBandMinutes {
+                let usualRPM = usualBand.rpm / Double(usualBand.rpmMinutes)
+                // A fan that was off (0 rpm) gives no ratio; that band only counts for temperature.
+                if usualRPM >= 100 {
+                    rpmWeight += w
+                    rpmChange += w * (recentBand.rpm / Double(recentBand.rpmMinutes) / usualRPM - 1)
+                }
+            }
+        }
+        guard weight >= Double(Self.minimumOverlapMinutes) else { return nil }
+        return CoolingComparison(
+            riseChange: riseChange / weight,
+            rpmChange: rpmWeight >= Double(Self.minimumOverlapMinutes) ? rpmChange / rpmWeight : nil,
+            recentDays: recentDays,
+            usualDays: usualDays
+        )
     }
 }

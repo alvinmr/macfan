@@ -43,6 +43,8 @@ struct OverviewView: View {
 
                 ActivityCard()
 
+                NoticedCard()
+
                 Button {
                     destination = .sensors
                 } label: {

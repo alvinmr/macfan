@@ -36,6 +36,20 @@ final class AppModel {
     }
 
     /// The hot moment happening right now, if any.
+    /// This week's cooling against the weeks before, under whoever drives the fans now
+    /// (macOS when it's Fixed Speed or Max). `nil` until there's enough to compare.
+    var coolingComparison: CoolingComparison? {
+        _ = displayRevision
+        let controller = preferences.cooling.learningController ?? .macOS
+        let now = Date()
+        // The log changes by a minute at a time, so once an hour is fresh enough.
+        let key = "\(controller.key)|\(liveInsights.cooling.entries.count)|\(Int(now.timeIntervalSinceReferenceDate / 3600))"
+        if let cached = comparisonCache, cached.key == key { return cached.value }
+        let value = liveInsights.cooling.comparison(under: controller, now: now)
+        comparisonCache = (key, value)
+        return value
+    }
+
     var hotMomentInProgress: HotMoment? {
         _ = displayRevision
         return hotMoments.inProgress
@@ -59,6 +73,7 @@ final class AppModel {
     @ObservationIgnored private var visibleViews = 0
 
     @ObservationIgnored private var liveInsights = InsightsData()
+    @ObservationIgnored private var comparisonCache: (key: String, value: CoolingComparison?)?
     @ObservationIgnored private var hotMoments = HotMomentRecorder()
     @ObservationIgnored private var coolingSampler = CoolingSampler()
     @ObservationIgnored private var cpuShare = CPUShareMeter()
