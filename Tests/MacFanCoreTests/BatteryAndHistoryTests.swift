@@ -161,6 +161,16 @@ struct ActivityTests {
         #expect(tool.bundlePath == nil)
     }
 
+    @Test func `copies of one tool are one row, macOS's own programs stay apart`() {
+        let homebrew = ActivityTracker.owner(ofExecutable: "/usr/local/bin/ffmpeg")
+        let project = ActivityTracker.owner(ofExecutable: "/Users/me/app/node_modules/@remotion/compositor/ffmpeg")
+        #expect(homebrew.id == project.id)
+        #expect(!AppActivity.isSystemComponent(id: homebrew.id), "Homebrew isn't macOS")
+        let daemon = ActivityTracker.owner(ofExecutable: "/usr/libexec/airportd")
+        #expect(daemon.id == "/usr/libexec/airportd")
+        #expect(AppActivity.isSystemComponent(id: daemon.id))
+    }
+
     @Test func `macOS background processes are named for their feature`() {
         let runner = ActivityTracker.owner(ofExecutable: "/System/Library/PrivateFrameworks/WorkflowKit.framework/Versions/A/XPCServices/BackgroundShortcutRunner.xpc/Contents/MacOS/BackgroundShortcutRunner")
         let siri = ActivityTracker.owner(ofExecutable: "/System/Library/PrivateFrameworks/VoiceShortcuts.framework/Versions/A/Support/siriactionsd")

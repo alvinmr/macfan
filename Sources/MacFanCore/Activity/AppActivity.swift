@@ -97,7 +97,13 @@ public struct AppActivity: Identifiable, Hashable, Sendable {
     public var isSystemComponent: Bool { Self.isSystemComponent(id: id) }
 
     static func isSystemComponent(id: String) -> Bool {
-        id == systemID || id.hasPrefix("/System/") || id.hasPrefix("/usr/") || id.hasPrefix(ActivityTracker.knownPrefix)
+        id == systemID || isSystemPath(id) || id.hasPrefix(ActivityTracker.knownPrefix)
+    }
+
+    /// Where macOS keeps its own programs. Not `/usr/local`, which is Homebrew's and the user's.
+    static func isSystemPath(_ path: String) -> Bool {
+        path.hasPrefix("/System/") || path.hasPrefix("/sbin/") || path.hasPrefix("/bin/")
+            || (path.hasPrefix("/usr/") && !path.hasPrefix("/usr/local/"))
     }
 }
 
@@ -274,6 +280,8 @@ public struct ActivityTracker: Sendable {
     ///   `Foo.app/Contents/Frameworks/…` belong to Foo;
     /// - a known feature for macOS background processes ("Shortcuts", not "siriactionsd");
     /// - otherwise the executable, named after its folder when the file is just a version number.
+    ///   Copies of one tool in different places (an `ffmpeg` in each of two projects) are one
+    ///   row; macOS's own programs keep their path, so they're still recognised as macOS.
     public static func owner(ofExecutable path: String) -> (id: String, name: String, bundlePath: String?) {
         let components = path.split(separator: "/", omittingEmptySubsequences: false)
         if let index = components.firstIndex(where: { $0.hasSuffix(".app") || $0.hasSuffix(".appex") }) {
@@ -286,12 +294,15 @@ public struct ActivityTracker: Sendable {
             return (knownPrefix + known.name, known.name, known.bundlePath)
         }
         let isVersion = { (name: Substring) in !name.isEmpty && name.allSatisfy { $0.isNumber || $0 == "." } }
+        var name = executable
         if isVersion(Substring(executable)),
            let folder = components.dropLast().last(where: { !isVersion($0) && $0 != "versions" && !$0.isEmpty }) {
-            return (path, String(folder), nil)
+            name = String(folder)
         }
-        return (path, executable, nil)
+        return (AppActivity.isSystemPath(path) ? path : toolPrefix + name, name, nil)
     }
+
+    static let toolPrefix = "tool:"
 }
 
 /// Reads CPU time for every process the user owns, through `libproc`, and for every resource
