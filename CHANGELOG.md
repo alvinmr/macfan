@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/alvinmr/macfan/compare/v0.4.0...v0.5.0) (2026-12-01)
+
+
+### Features
+
+* attribute system and short-lived process CPU by coalition ([c5bfc1a](https://github.com/alvinmr/macfan/commit/c5bfc1aa7247160994aec07cf1401f42970b1aff))
+
 ## [0.4.0](https://github.com/alvinmr/macfan/compare/v0.3.2...v0.4.0) (2026-11-10)
 
 
