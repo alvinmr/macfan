@@ -4,6 +4,7 @@
 #include <stdint.h>
 #include <mach/mach.h>
 #include <CoreFoundation/CoreFoundation.h>
+#include <xpc/xpc.h>
 
 CF_ASSUME_NONNULL_BEGIN
 
@@ -82,6 +83,56 @@ double CPKHIDEventGetFloatValue(CPKHIDEventRef event, int32_t field) __asm("_IOH
 
 /// kIOHIDEventTypeTemperature
 static const int64_t CPKHIDEventTypeTemperature = 15;
+
+#pragma mark - Coalitions (private libsystem_kernel / libxpc)
+
+// macOS groups every process into a resource coalition: an app with its helpers and
+// whatever it launched, or one launchd job. The kernel keeps CPU totals per coalition,
+// including tasks that have already exited, and shares them with unprivileged callers.
+// sysmond (the daemon behind Activity Monitor) reads them the same way.
+
+typedef struct {
+    uint64_t coalitionID;
+    uint32_t type;
+    uint32_t taskCount;
+} CPKCoalitionInfo;
+
+_Static_assert(sizeof(CPKCoalitionInfo) == 16, "CPKCoalitionInfo must match struct procinfo_coalinfo");
+
+/// The leading fields of `struct coalition_resource_usage`. The kernel copies out only as
+/// many bytes as the caller asks for, so a prefix is enough.
+typedef struct {
+    uint64_t tasksStarted;
+    uint64_t tasksExited;
+    uint64_t timeNonEmpty;
+    /// Mach absolute time units, summed over every task the coalition ever had.
+    uint64_t cpuTime;
+} CPKCoalitionUsage;
+
+/// `proc_listcoalitions` flavor: coalitions of one type only.
+static const int CPKListCoalitionsSingleType = 2;
+/// `COALITION_TYPE_RESOURCE`
+static const int CPKCoalitionTypeResource = 0;
+
+/// Fills `buffer` with `CPKCoalitionInfo`s and returns the number of bytes written,
+/// or the bytes needed when `buffer` is NULL.
+int CPKListCoalitions(int flavor, int type, void * _Nullable buffer, int bufferSize) __asm("_proc_listcoalitions");
+
+int CPKCoalitionResourceUsage(uint64_t coalitionID, CPKCoalitionUsage *usage, size_t size)
+    __asm("_coalition_info_resource_usage");
+
+/// `struct proc_pidcoalitioninfo`, read with `proc_pidinfo(pid, CPKPIDCoalitionInfo, …)`.
+typedef struct {
+    uint64_t coalitionID[2];
+    uint64_t reserved[3];
+} CPKPIDCoalitionInfo;
+
+static const int CPKPIDCoalitionInfoFlavor = 20;
+
+/// launchd's description of a coalition, as an XPC dictionary. One round trip to launchd.
+XPC_RETURNS_RETAINED xpc_object_t _Nullable CPKCoalitionCopyInfo(uint64_t coalitionID) __asm("_xpc_coalition_copy_info");
+
+extern const char * const CPKCoalitionInfoKeyLeaderPID __asm("_XPC_COALITION_INFO_KEY_LEADER_PID");
 
 CF_ASSUME_NONNULL_END
 

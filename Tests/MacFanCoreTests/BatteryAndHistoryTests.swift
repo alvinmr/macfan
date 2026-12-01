@@ -240,6 +240,70 @@ struct ActivityTests {
         let apps = try #require(update)
         #expect(apps.isEmpty)
     }
+
+    @Test func `a coalition's unlisted time goes to its leader`() throws {
+        var tracker = ActivityTracker(cores: 4)
+        let start = Date(timeIntervalSinceReferenceDate: 0)
+        let terminal = "/System/Applications/Utilities/Terminal.app/Contents/MacOS/Terminal"
+        let windowServer = "/System/Library/PrivateFrameworks/SkyLight.framework/Versions/A/Resources/WindowServer"
+        let leaders: [UInt64: String] = [10: terminal, 20: windowServer]
+        let leader = { (id: UInt64) in leaders[id] }
+        _ = tracker.update([ProcessSample(pid: 1, path: terminal, cpuNanoseconds: 0, coalition: 10)],
+                           coalitions: [CoalitionSample(id: 10, cpuNanoseconds: 0), CoalitionSample(id: 20, cpuNanoseconds: 0),
+                                        CoalitionSample(id: 1, cpuNanoseconds: 0)],
+                           at: start, coalitionLeader: leader)
+        // Terminal itself used 0.1 s; compilers it launched, now gone, used 0.9 s more.
+        // WindowServer (not the user's) used 0.3 s; the kernel 0.2 s.
+        let update = tracker.update([ProcessSample(pid: 1, path: terminal, cpuNanoseconds: 100_000_000, coalition: 10)],
+                                    coalitions: [CoalitionSample(id: 10, cpuNanoseconds: 1_000_000_000),
+                                                 CoalitionSample(id: 20, cpuNanoseconds: 300_000_000),
+                                                 CoalitionSample(id: 1, cpuNanoseconds: 200_000_000)],
+                                    at: start.addingTimeInterval(1), coalitionLeader: leader)
+        let apps = try #require(update)
+        #expect(apps.map(\.name) == ["Terminal", "WindowServer", "macOS"])
+        #expect(apps.map(\.cpuPercent) == [100, 30, 20])
+    }
+
+    @Test func `a process not read last time waits for a fresh baseline`() throws {
+        var tracker = ActivityTracker(cores: 1)
+        let start = Date(timeIntervalSinceReferenceDate: 0)
+        let tool = "/usr/bin/tool"
+        _ = tracker.update([ProcessSample(pid: 1, path: tool, cpuNanoseconds: 0)], at: start)
+        // pid 2 was running but skipped last time: its lifetime total isn't one second's use.
+        let firstUpdate = tracker.update([
+            ProcessSample(pid: 1, path: tool, cpuNanoseconds: 0),
+            ProcessSample(pid: 2, path: "/usr/bin/other", cpuNanoseconds: 50_000_000_000, isNew: false),
+        ], at: start.addingTimeInterval(1))
+        let first = try #require(firstUpdate)
+        #expect(first.isEmpty)
+        let secondUpdate = tracker.update([
+            ProcessSample(pid: 1, path: tool, cpuNanoseconds: 0),
+            ProcessSample(pid: 2, path: "/usr/bin/other", cpuNanoseconds: 50_500_000_000, isNew: false),
+        ], at: start.addingTimeInterval(2))
+        let second = try #require(secondUpdate)
+        #expect(second.map(\.cpuPercent) == [50])
+    }
+
+    @Test func `quiet coalitions are read less often, at their average rate`() throws {
+        var tracker = ActivityTracker(cores: 1)
+        let start = Date(timeIntervalSinceReferenceDate: 0)
+        let daemon = "/usr/libexec/daemon"
+        let leader = { (_: UInt64) in Optional(daemon) }
+        _ = tracker.update([], coalitions: [CoalitionSample(id: 5, cpuNanoseconds: 0)], at: start, coalitionLeader: leader)
+        _ = tracker.update([], coalitions: [CoalitionSample(id: 5, cpuNanoseconds: 0)], at: start.addingTimeInterval(1), coalitionLeader: leader)
+        #expect(!tracker.wantsCoalition(5, at: start.addingTimeInterval(2)), "Quiet: skipped for a while")
+        #expect(tracker.isQuiet(CoalitionSample(id: 5, cpuNanoseconds: 0), at: start.addingTimeInterval(2)))
+
+        let later = start.addingTimeInterval(1 + ActivityTracker.quietCoalitionInterval)
+        _ = tracker.update([], at: later.addingTimeInterval(-1))
+        #expect(tracker.wantsCoalition(5, at: later))
+        // 1 s of CPU over the 10 s since its last reading: 10% over this one-second sample.
+        let update = tracker.update([], coalitions: [CoalitionSample(id: 5, cpuNanoseconds: 1_000_000_000)],
+                                    at: later, coalitionLeader: leader)
+        let apps = try #require(update)
+        #expect(apps.map(\.name) == ["daemon"])
+        #expect(abs(apps[0].cpuPercent - 10) < 0.001)
+    }
 }
 
 @Suite("Power profiles")

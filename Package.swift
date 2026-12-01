@@ -27,8 +27,8 @@ let package = Package(
         .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.10.0"),
     ],
     targets: [
-        // Layout-exact C declarations for the AppleSMC user client and the
-        // private IOHIDEventSystem temperature API. No logic lives here.
+        // Layout-exact C declarations for the AppleSMC user client, the private
+        // IOHIDEventSystem temperature API and resource coalitions. No logic lives here.
         .target(
             name: "CPrivateIOKit",
             linkerSettings: [.linkedFramework("IOKit")]

@@ -33,8 +33,10 @@ assembles the `.app` bundle from the package's products.
 ## Modules
 
 ### `CPrivateIOKit`
-C only. Declares the 80-byte `SMCParamStruct` the AppleSMC user client expects, and the
-private `IOHIDEventSystem` functions used to read Apple Silicon temperature sensors.
+C only. Declares the 80-byte `SMCParamStruct` the AppleSMC user client expects, the
+private `IOHIDEventSystem` functions used to read Apple Silicon temperature sensors, and
+the private coalition calls (`proc_listcoalitions`, `coalition_info_resource_usage`,
+`xpc_coalition_copy_info`) used for per-app CPU time.
 Private symbols are bound with `__asm` labels so they never collide with IOKit's headers.
 
 ### `SMCKit`
@@ -53,9 +55,15 @@ Private symbols are bound with `__asm` labels so they never collide with IOKit's
   `SpeedGovernor`, `SafetyPolicy`, `PowerProfiles` (a mode per power source).
 - **History** — `RingBuffer`, `HistoryStore` (raw samples for sparklines, 10-second
   averages for the last hour, peaks; memory stays flat however long MacFan runs).
-- **Activity** — `ActivityTracker` (pure: process CPU time → per-app CPU %, helpers
-  folded into their app) and `ActivityMonitor` (actor; reads `libproc`). The app only
-  samples while a view showing the result is on screen, or during a hot moment.
+- **Activity** — `ActivityTracker` (pure: process and coalition CPU time → per-app CPU %,
+  helpers folded into their app) and `ActivityMonitor` (actor; reads `libproc` and
+  resource coalitions). Per-process CPU time is only shared for the user's own processes,
+  but coalition totals are shared for everything and include processes that already
+  exited, the same data sysmond gives Activity Monitor. So system daemons (WindowServer,
+  coreaudiod…) get their own rows, and short-lived children (a build in Terminal) count
+  toward the app that launched them instead of "macOS". Quiet coalitions are read every
+  10 s instead of every sample, and processes in a quiet app aren't read at all. The app
+  only samples while a view showing the result is on screen, or during a hot moment.
 - **Insights** — `HotMomentRecorder` (pure: snapshots → hot moments with culprits),
   `CoolingSampler` and `CoolingLog` (pure: steady one-minute samples → daily averages per
   workload band and `CoolingController`, macOS or one exact Smart Curve), `InsightsFile` (one JSON file in Application Support).
