@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import UserNotifications
 
 @main
 struct MacFanApp: App {
@@ -53,11 +54,25 @@ enum WindowID {
     static let main = "main"
 }
 
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         let model = AppModel.shared
-        model.applyDockIconPreference()
+        model.windows.start()
         model.start()
+        // Notifications need an app bundle; `swift run` binaries have none.
+        if Bundle.main.bundleIdentifier != nil { UNUserNotificationCenter.current().delegate = self }
+    }
+
+    /// Opening MacFan again from Finder, Spotlight or the Dock while it runs with no window.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        guard !hasVisibleWindows else { return true }
+        AppModel.shared.windows.openMainWindow()
+        return false
+    }
+
+    /// Clicking a "running hot" alert shows MacFan.
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        await MainActor.run { AppModel.shared.windows.openMainWindow() }
     }
 
     func applicationWillTerminate(_ notification: Notification) {

@@ -6,6 +6,7 @@ import SwiftUI
 struct MenuBarLabel: View {
     @Environment(AppModel.self) private var model
     @Environment(Preferences.self) private var preferences
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         HStack(spacing: Theme.Spacing.xs) {
@@ -18,6 +19,11 @@ struct MenuBarLabel: View {
         .onChange(of: preferences.menuBarDisplay) { model.updateMenuBarContent() }
         .onChange(of: preferences.unit) { model.updateMenuBarContent() }
         .onChange(of: preferences.menuBarSensorID) { model.updateMenuBarContent() }
+        // Always on screen, so AppKit code (reopen, notification clicks) can open the window through it.
+        .onAppear {
+            let openWindow = openWindow
+            model.windows.openMainWindowAction = { openWindow(id: WindowID.main) }
+        }
     }
 }
 
@@ -142,7 +148,7 @@ struct MenuBarPanel: View {
     }
 
     private func openMainWindow() {
-        NSApp.activate()
-        openWindow(id: WindowID.main)
+        model.windows.openMainWindowAction = { openWindow(id: WindowID.main) }
+        model.windows.openMainWindow()
     }
 }

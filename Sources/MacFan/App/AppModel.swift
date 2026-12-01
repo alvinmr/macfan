@@ -13,6 +13,7 @@ final class AppModel {
     let preferences = Preferences()
     let helper = HelperManager()
     let updates = UpdateManager()
+    @ObservationIgnored private(set) lazy var windows = WindowPresenter { [preferences] in preferences.showsDockIcon }
     let cooling: FanControlEngine
 
     /// The latest readings. Always current for code that asks; views reading it are only
@@ -312,7 +313,7 @@ final class AppModel {
     }
 
     func applyDockIconPreference() {
-        NSApp.setActivationPolicy(preferences.showsDockIcon ? .regular : .accessory)
+        windows.update()
     }
 
     func rediscoverSensors() {
