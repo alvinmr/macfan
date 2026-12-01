@@ -1,0 +1,46 @@
+name: How MacFan runs on my Mac
+description: Tell us MacFan works (or doesn't) on your Mac, so we can add it to the list of tested Macs.
+title: "Tested: "
+labels: [compatibility]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Each report adds a row to [the list of tested Macs](https://github.com/alvinmr/macfan/blob/main/docs/COMPATIBILITY.md).
+        Reports that everything works are just as useful as reports that something doesn't.
+  - type: input
+    id: model
+    attributes:
+      label: Mac model
+      description: From  → About This Mac, e.g. "MacBook Air 13-inch, M2, 2022".
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: macOS and MacFan versions
+      placeholder: macOS 15.2, MacFan 0.5.0
+    validations:
+      required: true
+  - type: checkboxes
+    id: works
+    attributes:
+      label: What works
+      description: Tick what you checked and saw working. Leave the rest unticked.
+      options:
+        - label: Temperatures look right (CPU warms up under load, cools down when idle)
+        - label: Fan speeds are shown
+        - label: Smart Curve or Fixed Speed changes the fan speed (needs the helper)
+        - label: Fans go back to normal when I pick Automatic or quit MacFan
+        - label: Battery health matches System Settings → Battery
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything that didn't work or looked odd
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: In MacFan, choose Help → Export Diagnostics…, then drag the file here. It has no serial number, user name or list of apps.
+    validations:
+      required: true

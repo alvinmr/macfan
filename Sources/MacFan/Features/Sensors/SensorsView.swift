@@ -61,6 +61,17 @@ private struct SensorRow: View {
     let history: [Double]
 
     var body: some View {
+        // A button, not a tap gesture, so the row can be reached with Tab and opened with Space.
+        Button { showDetail(.sensor(id: reading.id)) } label: { row }
+            .buttonStyle(.plain)
+            .help("Click for history")
+            .contextMenu { menu }
+            .accessibilityLabel(Text(reading.sensor.name))
+            .accessibilityValue(accessibilityValue)
+            .accessibilityHint(Text("Shows its history"))
+    }
+
+    private var row: some View {
         HStack(spacing: Theme.Spacing.m) {
             VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
                 HStack(spacing: Theme.Spacing.xs) {
@@ -87,37 +98,45 @@ private struct SensorRow: View {
             Sparkline(values: history, tint: reading.level.tint)
                 .frame(width: 96, height: 22)
 
+            if reading.level >= .hot {
+                // Not colour alone: a symbol marks a hot reading too.
+                Image(systemName: reading.level.symbol)
+                    .foregroundStyle(reading.level.tint)
+                    .accessibilityHidden(true)
+            }
             TemperatureText(celsius: reading.celsius, font: .body.weight(.medium), fractionDigits: 1)
                 .foregroundStyle(reading.level >= .hot ? reading.level.tint : .primary)
                 .frame(minWidth: 56, alignment: .trailing)
         }
         .padding(.vertical, Theme.Spacing.xxs)
         .contentShape(Rectangle())
-        .onTapGesture { showDetail(.sensor(id: reading.id)) }
-        .help("Click for history")
-        .contextMenu {
-            Button("Show History") { showDetail(.sensor(id: reading.id)) }
-            Button(preferences.isPinned(reading.id) ? "Unpin from Sidebar" : "Pin to Sidebar") {
-                preferences.togglePin(reading.id)
-            }
-            Divider()
-            Button(isInMenuBar ? "Show Hottest CPU in Menu Bar" : "Show in Menu Bar") {
-                preferences.menuBarSensorID = isInMenuBar ? nil : reading.id
-            }
-            Button("Use for Smart Curve") {
-                preferences.cooling.source = .sensor(id: reading.id)
-            }
-            Divider()
-            Button("Copy Key") {
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(reading.sensor.rawKey, forType: .string)
-            }
+    }
+
+    @ViewBuilder private var menu: some View {
+        Button("Show History") { showDetail(.sensor(id: reading.id)) }
+        Button(preferences.isPinned(reading.id) ? "Unpin from Sidebar" : "Pin to Sidebar") {
+            preferences.togglePin(reading.id)
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityAddTraits(.isButton)
-        .accessibilityAction { showDetail(.sensor(id: reading.id)) }
-        .accessibilityLabel(Text(reading.sensor.name))
-        .accessibilityValue(Text("\(preferences.unit.format(reading.celsius, fractionDigits: 1)), \(Text(reading.level.label))"))
+        Divider()
+        Button(isInMenuBar ? "Show Hottest CPU in Menu Bar" : "Show in Menu Bar") {
+            preferences.menuBarSensorID = isInMenuBar ? nil : reading.id
+        }
+        Button("Use for Smart Curve") {
+            preferences.cooling.source = .sensor(id: reading.id)
+        }
+        Divider()
+        Button("Copy Key") {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(reading.sensor.rawKey, forType: .string)
+        }
+    }
+
+    /// What the row shows, including the pin and menu bar marks that are only icons on screen.
+    private var accessibilityValue: Text {
+        var value = Text("\(preferences.unit.format(reading.celsius, fractionDigits: 1)), ") + Text(reading.level.label)
+        if preferences.isPinned(reading.id) { value = value + Text(", ") + Text("pinned to the sidebar") }
+        if isInMenuBar { value = value + Text(", ") + Text("shown in the menu bar") }
+        return value
     }
 
     private var isInMenuBar: Bool { preferences.menuBarSensorID == reading.id }

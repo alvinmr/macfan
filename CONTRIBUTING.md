@@ -3,8 +3,9 @@
 Thanks for helping. The most valuable contributions, roughly in order:
 
 1. **Sensor names for your Mac** — see [docs/ADDING_SENSORS.md](docs/ADDING_SENSORS.md).
-2. **Bug reports** with your Mac model, macOS version, and the output of
-   `swift run macfanctl sensors --all` and `swift run macfanctl fans`.
+2. **Bug reports** with the diagnostics file from **Help → Export Diagnostics…** (or
+   `swift run macfanctl diagnose`), and **reports from your Mac** for the
+   [tested Macs](docs/COMPATIBILITY.md) list, even when everything works.
 3. **Fixes and features** — open an issue first for anything bigger than a small fix, so
    we can agree on the approach.
 

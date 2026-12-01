@@ -81,16 +81,19 @@ private struct GeneralSettings: View {
             }
 
             Section {
-                LabeledContent("MacFan is free and open source") {
+                LabeledContent("Something not right?") {
                     HStack {
+                        Button("Export Diagnostics…") { Task { await DiagnosticsExporter.export(from: model) } }
                         Link("Report an Issue", destination: AppLinks.newIssue)
-                        Link(destination: AppLinks.repository) {
-                            Label("Star on GitHub", systemImage: "star")
-                        }
+                    }
+                }
+                LabeledContent("MacFan is free and open source") {
+                    Link(destination: AppLinks.repository) {
+                        Label("Star on GitHub", systemImage: "star")
                     }
                 }
             } footer: {
-                Text("A star helps other Mac owners find MacFan.")
+                Text("Diagnostics describe your Mac's sensors and fans for a bug report. They have no serial number, user name or list of apps. A star helps other Mac owners find MacFan.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }

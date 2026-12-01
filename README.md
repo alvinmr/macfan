@@ -129,8 +129,13 @@ Details, and what to do if the helper doesn't respond, are in
 ## FAQ
 
 **Will it work on my Mac?** Any Mac on macOS 14 or later, Apple Silicon from M1 to M5
-and Intel. If something looks wrong on yours, please
-[open an issue](https://github.com/alvinmr/macfan/issues/new) with your Mac model.
+and Intel. [Tested Macs](docs/COMPATIBILITY.md) lists the ones someone has confirmed. If
+yours isn't there, please [add it](https://github.com/alvinmr/macfan/issues/new?template=mac_report.yml),
+whether everything works or not.
+
+**Something looks wrong.** Choose **Help → Export Diagnostics…** and attach the file to a
+[bug report](https://github.com/alvinmr/macfan/issues/new?template=bug_report.yml). It
+describes your Mac's sensors and fans, with no serial number, user name or list of apps.
 
 **Fan control stopped working after an update.** macOS can keep trusting the previous
 helper after MacFan updates itself. Open **Fans** and click **Reset Helper…** (it asks for

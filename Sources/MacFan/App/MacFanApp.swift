@@ -27,6 +27,9 @@ struct MacFanApp: App {
             CommandGroup(replacing: .help) {
                 Link("MacFan on GitHub", destination: AppLinks.repository)
                 Link("Report an Issue…", destination: AppLinks.newIssue)
+                Button("Export Diagnostics…") { Task { await DiagnosticsExporter.export(from: model) } }
+                Link("Tested Macs", destination: AppLinks.compatibility)
+                Divider()
                 Link("Release Notes", destination: AppLinks.releases)
             }
         }

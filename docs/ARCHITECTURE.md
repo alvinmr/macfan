@@ -68,6 +68,13 @@ Private symbols are bound with `__asm` labels so they never collide with IOKit's
   `CoolingSampler` and `CoolingLog` (pure: steady one-minute samples → daily averages per
   workload band and `CoolingController`, macOS or one exact Smart Curve), `InsightsFile` (one JSON file in Application Support).
 - **Logging** — `CSVLogger` (actor).
+- **Diagnostics** — `DiagnosticsReport`: the Mac, every sensor and fan, and the raw SMC
+  fan and temperature keys as plain text, for bug reports (Help → Export Diagnostics…,
+  `macfanctl diagnose`). Never includes a serial number, user name, paths or apps.
+
+Stored data is a promise across updates: `InsightsData` carries a version and sets aside
+files it can't read instead of overwriting them, and `SettingsFormatTests` and the
+Insights tests keep files from earlier versions that must keep loading.
 
 ### `MacFanXPC`
 `MacFanHelperProtocol` and `HelperConstants` (bundle IDs, Mach service name, watchdog

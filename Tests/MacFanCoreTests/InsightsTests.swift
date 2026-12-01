@@ -253,6 +253,55 @@ struct InsightsStorageTests {
         #expect(file.load() == insights)
 
         try Data("not json".utf8).write(to: url)
-        #expect(file.load() == InsightsData())
+        let broken = file.loadReportingProblems()
+        #expect(broken.insights == InsightsData())
+        let setAside = try #require(broken.setAside, "An unreadable file is moved aside, not overwritten")
+        #expect(try String(contentsOf: setAside, encoding: .utf8) == "not json")
+        #expect(!FileManager.default.fileExists(atPath: url.path()))
+    }
+
+    /// Written by MacFan 0.4, before files had a version. Every later MacFan must read it.
+    static let version1File = """
+        {"moments":[{"start":800000000,"end":800000300,"peakCelsius":98.5,"peakSensor":"CPU Performance Core 1",
+        "peakCategory":"cpu","throttledSeconds":42,"culprits":[{"id":"/Applications/Xcode.app","name":"Xcode",
+        "bundlePath":"/Applications/Xcode.app","share":61.5},{"id":"system","name":"macOS","share":3}]}],
+        "cooling":{"loadKind":"watts","entries":[{"day":799977600,"band":10,"controller":"macOS","minutes":30,
+        "riseTotal":900,"rpmTotal":60000,"rpmMinutes":30},{"day":799977600,"band":20,"minutes":5,"riseTotal":200,
+        "rpmTotal":0,"rpmMinutes":0}]}}
+        """
+
+    @Test func `files from earlier versions still load`() throws {
+        let insights = try JSONDecoder().decode(InsightsData.self, from: Data(Self.version1File.utf8))
+        let moment = try #require(insights.moments.first)
+        #expect(moment.duration == 300)
+        #expect(moment.peakCategory == .cpu)
+        #expect(moment.culprits.map(\.name) == ["Xcode", "macOS"])
+        #expect(moment.culprits[1].bundlePath == nil)
+        #expect(insights.cooling.loadKind == .watts)
+        #expect(insights.cooling.entries.count == 2)
+        #expect(insights.cooling.entries.allSatisfy { $0.controller == "macOS" }, "A missing controller means macOS")
+        #expect(insights.cooling.entries[0].averageRise == 30)
+
+        // Saving writes the current version and reads back the same.
+        let saved = try JSONEncoder().encode(insights)
+        let object = try #require(try JSONSerialization.jsonObject(with: saved) as? [String: Any])
+        #expect(object["version"] as? Int == InsightsData.currentVersion)
+        #expect(try JSONDecoder().decode(InsightsData.self, from: saved) == insights)
+    }
+
+    @Test func `a file from a newer MacFan is kept for it`() throws {
+        let url = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString)/insights.json")
+        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        let newer = #"{"version":\#(InsightsData.currentVersion + 1),"moments":[],"cooling":{"entries":[]}}"#
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(newer.utf8).write(to: url)
+
+        let file = InsightsFile(url: url)
+        let loaded = file.loadReportingProblems()
+        #expect(loaded.insights == InsightsData())
+        #expect(loaded.problem?.contains("newer MacFan") == true)
+        try file.save(loaded.insights)
+        let setAside = try #require(loaded.setAside)
+        #expect(try String(contentsOf: setAside, encoding: .utf8) == newer, "Saving afterwards doesn't touch it")
     }
 }

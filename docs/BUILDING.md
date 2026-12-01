@@ -24,6 +24,7 @@ swift run macfanctl battery
 swift run macfanctl power          # system power draw and battery charge rate
 swift run macfanctl apps           # apps using the most CPU
 swift run macfanctl keys           # raw SMC temperature keys, for contributors
+swift run macfanctl diagnose       # everything above in one report, for bug reports
 ```
 
 ## The privileged helper

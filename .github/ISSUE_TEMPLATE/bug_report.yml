@@ -1,0 +1,51 @@
+name: Bug report
+description: Something in MacFan is wrong or doesn't work.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time. The diagnostics file answers most of our questions at once:
+        in MacFan, choose **Help → Export Diagnostics…** (or run `macfanctl diagnose`).
+        It has no serial number, user name or list of apps.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you saw, and what you expected instead.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which part of MacFan?
+      options:
+        - Temperatures or sensors
+        - Fan control
+        - The helper (install, approval, after an update)
+        - Battery or power
+        - Insights
+        - Menu bar
+        - Updates
+        - Something else
+    validations:
+      required: true
+  - type: input
+    id: model
+    attributes:
+      label: Mac model
+      description: From  → About This Mac, e.g. "MacBook Pro 14-inch, M3 Pro, 2023".
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: macOS and MacFan versions
+      placeholder: macOS 15.2, MacFan 0.5.0
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: Drag the exported file here, or paste its contents.

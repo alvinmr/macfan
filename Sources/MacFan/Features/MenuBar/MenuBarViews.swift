@@ -137,12 +137,15 @@ struct MenuBarPanel: View {
                 Image(systemName: "gearshape")
             }
             .help("Settings")
+            .accessibilityLabel("Settings")
             Button {
                 NSApp.terminate(nil)
             } label: {
                 Image(systemName: "power")
             }
             .help("Quit MacFan. Fans return to macOS.")
+            .accessibilityLabel("Quit MacFan")
+            .accessibilityHint("Fans return to macOS")
         }
         .buttonStyle(.borderless)
     }

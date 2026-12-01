@@ -336,11 +336,11 @@ private struct CurveSettings: View {
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
 
-                if preferences.cooling.preset == .custom {
-                    DisclosureGroup("Exact values") {
-                        CurvePointsEditor(curve: $preferences.cooling.customCurve)
-                            .padding(.top, Theme.Spacing.s)
-                    }
+                // Always offered: it's how keyboard and VoiceOver users shape the curve.
+                // Editing a preset here turns it into a custom curve, as dragging does.
+                DisclosureGroup("Exact values") {
+                    CurvePointsEditor(curve: curveBinding)
+                        .padding(.top, Theme.Spacing.s)
                 }
             }
         }
@@ -421,9 +421,13 @@ private struct CurvePointsEditor: View {
                     Stepper(value: temperatureBinding(index), step: 1) {
                         Text(preferences.unit.format(point.temperature)).monospacedDigit().frame(minWidth: 44, alignment: .trailing)
                     }
+                    .accessibilityLabel(Text("Point \(index + 1) temperature"))
+                    .accessibilityValue(Text(preferences.unit.format(point.temperature)))
                     Stepper(value: speedBinding(index), in: 0...1, step: 0.05) {
                         Text("\(Int((point.speed * 100).rounded()))%").monospacedDigit().frame(minWidth: 44, alignment: .trailing)
                     }
+                    .accessibilityLabel(Text("Point \(index + 1) fan speed"))
+                    .accessibilityValue(Text("\(Int((point.speed * 100).rounded())) percent"))
                 }
             }
         }
@@ -467,13 +471,14 @@ private struct FixedSpeedSettings: View {
                 Slider(value: $preferences.cooling.fixedSpeed, in: 0...1) {
                     Text("Speed")
                 } minimumValueLabel: {
-                    Image(systemName: "tortoise")
+                    Image(systemName: "tortoise").accessibilityHidden(true)
                 } maximumValueLabel: {
-                    Image(systemName: "hare")
+                    Image(systemName: "hare").accessibilityHidden(true)
                 } onEditingChanged: { editing in
                     if !editing { model.refreshNow() }
                 }
                 .labelsHidden()
+                .accessibilityValue(Text("\(Int((preferences.cooling.fixedSpeed * 100).rounded())) percent"))
 
                 if !model.snapshot.fans.isEmpty {
                     Text(rpmSummary)

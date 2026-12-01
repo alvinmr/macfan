@@ -3,6 +3,7 @@ import IOKit.ps
 import MacFanCore
 import Observation
 import os
+import OSLog
 
 /// The single source of truth for the UI. Polls the hardware, drives fan control,
 /// alerts and logging, and reacts to sleep/wake and termination.
@@ -66,6 +67,7 @@ final class AppModel {
     @ObservationIgnored private var lastInsightsSave = Date()
 
     @ObservationIgnored private let monitor = HardwareMonitor()
+    @ObservationIgnored private var lastCoolingState = ""
     @ObservationIgnored private let activity = ActivityMonitor()
     @ObservationIgnored private var activityWatchers = 0
     @ObservationIgnored private var lastActivitySample = Date.distantPast
@@ -89,7 +91,11 @@ final class AppModel {
 
     func start() {
         guard loop == nil else { return }
-        liveInsights = insightsFile.load()
+        let loaded = insightsFile.loadReportingProblems()
+        liveInsights = loaded.insights
+        if let problem = loaded.problem {
+            log.error("Insights file unreadable, moved to \(loaded.setAside?.lastPathComponent ?? "nowhere", privacy: .public): \(problem, privacy: .public)")
+        }
         observeSystemEvents()
         observePowerSource()
         loop = Task { [weak self] in
@@ -229,6 +235,10 @@ final class AppModel {
         if activityWatchers > 0 || hotMoments.wantsActivity { await sampleActivity() }
 
         await cooling.update(settings: preferences.cooling, snapshot: snapshot)
+        if cooling.state.logDescription != lastCoolingState {
+            lastCoolingState = cooling.state.logDescription
+            log.notice("Fan control: \(self.lastCoolingState, privacy: .public) (mode \(self.preferences.cooling.mode.rawValue, privacy: .public))")
+        }
         alerts.evaluate(snapshot, preferences: preferences, unit: preferences.unit)
 
         if preferences.loggingEnabled, snapshot.date.timeIntervalSince(lastLogged) >= preferences.loggingInterval {
@@ -380,4 +390,60 @@ final class AppModel {
 struct MenuBarContent: Equatable {
     let symbol: String
     let text: String?
+}
+
+// MARK: - Diagnostics
+
+extension AppModel {
+    /// Everything `DiagnosticsReport` can't find out alone: MacFan's own state and recent log.
+    func diagnosticsReport() async -> String {
+        let cooling = preferences.cooling
+        let profiles = preferences.powerProfiles
+        var details: [DiagnosticsReport.Detail] = [
+            ("Helper", String(describing: helper.status)),
+            ("Fan control", self.cooling.state.logDescription),
+            ("Cooling mode", cooling.mode.rawValue),
+            ("Curve", cooling.preset == .custom
+                ? "custom: " + cooling.customCurve.points.map { "\(Int($0.temperature))°=\(Int(($0.speed * 100).rounded()))%" }.joined(separator: " ")
+                : cooling.preset.rawValue),
+            ("Follows", String(describing: cooling.source)),
+            ("Fixed speed", "\(Int((cooling.fixedSpeed * 100).rounded()))%"),
+            ("Power profiles", profiles.isEnabled ? "battery \(profiles.onBattery.rawValue), adapter \(profiles.onAdapter.rawValue)" : "off"),
+            ("Update every", "\(preferences.refreshInterval) s"),
+        ]
+        if let error = helper.lastError { details.append(("Helper error", Self.redacted(error))) }
+        return await DiagnosticsReport.make(monitor: monitor, appVersion: "\(updates.currentVersion)", details: details, log: Self.recentLog())
+    }
+
+    /// MacFan's own log from the last two hours, with the home folder and user name hidden.
+    private static func recentLog() -> [String] {
+        guard let store = try? OSLogStore(scope: .currentProcessIdentifier) else { return [] }
+        let since = store.position(date: Date().addingTimeInterval(-2 * 3600))
+        let predicate = NSPredicate(format: "subsystem == %@", "io.github.alvinmr.MacFan")
+        guard let entries = try? store.getEntries(at: since, matching: predicate) else { return [] }
+        let time = Date.FormatStyle().hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).second(.twoDigits)
+        let lines = entries.compactMap { $0 as? OSLogEntryLog }.map { entry in
+            "\(entry.date.formatted(time)) [\(entry.category)] \(redacted(entry.composedMessage))"
+        }
+        return Array(lines.suffix(300))
+    }
+
+    private static func redacted(_ text: String) -> String {
+        text.replacingOccurrences(of: NSHomeDirectory(), with: "~")
+            .replacingOccurrences(of: NSUserName(), with: "<user>")
+    }
+}
+
+extension FanControlEngine.State {
+    /// Without the speed, so it only changes when the state does.
+    var logDescription: String {
+        switch self {
+        case .system: "macOS in control"
+        case .emergency: "macOS in control (part critically hot)"
+        case .noData: "macOS in control (no temperature data)"
+        case .controlling: "MacFan in control"
+        case .needsHelper: "waiting for the helper"
+        case .failed(let message): "failed: \(message)"
+        }
+    }
 }

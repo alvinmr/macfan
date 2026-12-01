@@ -33,6 +33,7 @@ final class HelperManager {
     var isReady: Bool { status == .ready }
 
     @ObservationIgnored private var connection: NSXPCConnection?
+    @ObservationIgnored private let log = Logger(subsystem: "io.github.alvinmr.MacFan", category: "helper")
     @ObservationIgnored private let defaults: UserDefaults
 
     init(defaults: UserDefaults = .standard) {
@@ -54,6 +55,10 @@ final class HelperManager {
     // MARK: Lifecycle
 
     func refresh() async {
+        let before = status
+        defer {
+            if status != before { log.notice("Helper: \(String(describing: self.status), privacy: .public)") }
+        }
         // A responding helper wins over whatever SMAppService says: it also covers
         // helpers installed manually with `scripts/install-helper-dev.sh`.
         if let version = try? await protocolVersion() {

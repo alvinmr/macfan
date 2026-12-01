@@ -14,6 +14,7 @@ let usage = """
       power             System power draw and battery charge rate
       apps              Apps using the most CPU over the next two seconds
       keys              Every SMC temperature key with its type and value (for contributors)
+      diagnose          Everything above in one report, to attach to a GitHub issue
     """
 
 let arguments = CommandLine.arguments.dropFirst()
@@ -72,6 +73,10 @@ case "apps":
         print(String(format: "%5.1f%% of Mac  %6.1f%% of a core  ", app.shareOfMac, app.cpuPercent) + "\(app.name)  \(app.id)")
     }
     print("(one sample took \(cost.formatted(.units(allowed: [.milliseconds], fractionalPart: .show(length: 2)))))")
+
+case "diagnose":
+    let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+    print(await DiagnosticsReport.make(monitor: monitor, appVersion: version.map { "\($0) (macfanctl)" } ?? "macfanctl"))
 
 case "keys":
     do {
