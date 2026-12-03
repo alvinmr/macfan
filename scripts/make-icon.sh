@@ -16,5 +16,6 @@ for size in 16 32 128 256 512; do
   sips -z $double $double "$WORK/master.png" --out "$ICONSET/icon_${size}x${size}@2x.png" >/dev/null
 done
 iconutil -c icns "$ICONSET" -o "$ROOT/Resources/AppIcon.icns"
-cp "$WORK/master.png" "$ROOT/docs/images/icon.png"
+# The README shows it at 128 points; 256 pixels stays sharp on Retina at a fraction of the size.
+sips -z 256 256 "$WORK/master.png" --out "$ROOT/docs/images/icon.png" >/dev/null
 echo "✓ Resources/AppIcon.icns"

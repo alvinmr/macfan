@@ -78,6 +78,10 @@
 - *Hot moments*: when your Mac ran hot or slowed itself down this week, and which apps
   were busy. Both are kept only on your Mac.
 
+<p align="center">
+  <img src="docs/images/noticed.png" width="760" alt="Cooling Health saying the Mac cools as well as usual, and this week's hot moments">
+</p>
+
 **Everyday**
 - Menu bar with temperature, fan speed or both; pin any sensor there or in the sidebar.
 - Alerts that stay rare enough to mean something: after 30 s above your threshold, at
