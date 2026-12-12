@@ -9,6 +9,7 @@ let usage = """
     usage: macfanctl <command>
 
       sensors [--all]   Temperatures MacFan recognises (--all includes unidentified ones)
+      cpu               CPU average (when available) and hottest sensor
       fans              Fan speeds and limits
       battery           Battery health
       power             System power draw and battery charge rate
@@ -21,6 +22,17 @@ let arguments = CommandLine.arguments.dropFirst()
 let monitor = HardwareMonitor()
 
 switch arguments.first {
+case "cpu":
+    let snapshot = await monitor.snapshot()
+    if let average = snapshot.cpuAverage {
+        print(String(format: "CPU average (HID)  %.1f °C", average))
+    }
+    if let hottest = snapshot.hottest(in: [.cpu]) {
+        print(String(format: "Hottest CPU        %.1f °C", hottest.celsius) + " (\(hottest.sensor.rawKey))")
+    } else {
+        print("No CPU sensors found.")
+    }
+
 case "sensors":
     let showAll = arguments.contains("--all")
     let snapshot = await monitor.snapshot()

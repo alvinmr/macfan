@@ -121,11 +121,12 @@ final class HIDSensorProvider: SensorProvider {
 
 // MARK: - Composite
 
-/// Merges providers. SMC is preferred; HID sensors only fill categories SMC doesn't cover
-/// (on Apple Silicon that's typically the SSD), so the same part isn't listed twice.
-final class CompositeSensorProvider: SensorProvider {
+/// SMC takes precedence in the sensor list. Keep the HID CPU group separately
+/// for display so it never masks lost SMC data in a fan curve or safety check.
+final class CompositeSensorProvider {
     private let smc: SMCSensorProvider?
     private let hid: HIDSensorProvider
+    private var hiddenCPUSensors: [Sensor] = []
 
     init(smc: SMCConnection?) {
         self.smc = smc.map(SMCSensorProvider.init)
@@ -135,13 +136,15 @@ final class CompositeSensorProvider: SensorProvider {
     func discover() -> [Sensor] {
         let smcSensors = smc?.discover() ?? []
         let covered = Set(smcSensors.filter(\.isIdentified).map(\.category))
-        let hidSensors = hid.discover().filter { !covered.contains($0.category) }
-        return smcSensors + hidSensors
+        let hidSensors = hid.discover()
+        hiddenCPUSensors = covered.contains(.cpu) ? hidSensors.filter { $0.category == .cpu } : []
+        return smcSensors + hidSensors.filter { !covered.contains($0.category) }
     }
 
-    func read(_ sensors: [Sensor]) -> [SensorReading] {
+    func read(_ sensors: [Sensor]) -> (readings: [SensorReading], cpuAverage: Double?) {
         let smcReadings = smc?.read(sensors.filter { $0.source == .smc }) ?? []
         let hidReadings = hid.read(sensors.filter { $0.source == .hid })
-        return smcReadings + hidReadings
+        let cpuReadings = hiddenCPUSensors.isEmpty ? hidReadings : hid.read(hiddenCPUSensors)
+        return (smcReadings + hidReadings, SensorCatalog.cpuAverage(from: cpuReadings))
     }
 }

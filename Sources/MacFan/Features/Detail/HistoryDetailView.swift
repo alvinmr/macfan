@@ -27,8 +27,15 @@ struct ShowDetailAction {
     func callAsFunction(_ target: DetailTarget) { action(target) }
 }
 
+private struct ShowDetailKey: EnvironmentKey {
+    static let defaultValue = ShowDetailAction { _ in }
+}
+
 extension EnvironmentValues {
-    @Entry var showDetail = ShowDetailAction { _ in }
+    var showDetail: ShowDetailAction {
+        get { self[ShowDetailKey.self] }
+        set { self[ShowDetailKey.self] = newValue }
+    }
 }
 
 /// A larger chart with the numbers people ask about: now, typical, highest.
@@ -37,18 +44,29 @@ struct HistoryDetailView: View {
     @Environment(Preferences.self) private var preferences
     @Environment(\.dismiss) private var dismiss
     @State var target: DetailTarget
+    @State private var showHottest = false
     @AppStorage("detailRange") private var range: HistoryRange = .tenMinutes
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.l) {
             header
 
-            Picker("Range", selection: $range) {
-                ForEach(HistoryRange.allCases, id: \.self) { Text($0.title).tag($0) }
+            HStack {
+                Picker("Range", selection: $range) {
+                    ForEach(HistoryRange.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                .frame(maxWidth: 240)
+                if summary?.cpuAverage != nil {
+                    Spacer()
+                    Picker("CPU temperature", selection: $showHottest) {
+                        Text("Average").tag(false)
+                        Text("Hottest").tag(true)
+                    }
+                    .frame(width: 190)
+                }
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            .frame(maxWidth: 240)
 
             chart
                 .frame(height: 220)
@@ -97,9 +115,14 @@ struct HistoryDetailView: View {
 
     // MARK: Chart
 
+    private var historyKey: String {
+        if !showHottest, let summary { return HistoryStore.key(for: summary) }
+        return target.historyKey
+    }
+
     @ViewBuilder
     private var chart: some View {
-        let points = model.history.timeline(for: target.historyKey, since: Date().addingTimeInterval(-range.duration))
+        let points = model.history.timeline(for: historyKey, since: Date().addingTimeInterval(-range.duration))
         if points.count < 2 {
             ContentUnavailableView("Collecting history", systemImage: "chart.xyaxis.line",
                                    description: Text("The chart fills in as MacFan keeps running."))
@@ -150,7 +173,7 @@ struct HistoryDetailView: View {
     // MARK: Stats
 
     private var stats: some View {
-        let points = model.history.timeline(for: target.historyKey, since: Date().addingTimeInterval(-range.duration))
+        let points = model.history.timeline(for: historyKey, since: Date().addingTimeInterval(-range.duration))
         let average = points.isEmpty ? nil : points.map(\.mean).reduce(0, +) / Double(points.count)
         let highest = points.map(\.max).max()
 
@@ -164,7 +187,7 @@ struct HistoryDetailView: View {
             GridRow {
                 Text(average.map(format) ?? "—")
                 Text(highest.map(format) ?? "—")
-                Text(model.history.peak(for: target.historyKey).map(format) ?? "—")
+                Text(model.history.peak(for: historyKey).map(format) ?? "—")
             }
             .font(.title3.weight(.semibold))
             .monospacedDigit()
@@ -181,7 +204,7 @@ struct HistoryDetailView: View {
                 preferences.togglePin(id)
             }
             Menu("More") {
-                Button(preferences.menuBarSensorID == id ? "Show Hottest CPU in Menu Bar" : "Show in Menu Bar") {
+                Button(preferences.menuBarSensorID == id ? "Reset Menu Bar Sensor" : "Show in Menu Bar") {
                     preferences.menuBarSensorID = preferences.menuBarSensorID == id ? nil : id
                 }
                 Button("Use for Smart Curve") {
@@ -220,7 +243,13 @@ struct HistoryDetailView: View {
     private var subtitle: Text? {
         switch target {
         case .sensor: reading.map { Text($0.sensor.category.title) + Text(verbatim: " · \($0.sensor.rawKey)") }
-        case .category: summary.map { Text("Hottest of \($0.count) sensors, now \($0.hottest.sensor.name)") }
+        case .category:
+            summary.map {
+                if !showHottest, $0.cpuAverage != nil {
+                    return Text("Hottest \(format($0.hottest.celsius)) · \($0.hottest.sensor.name)")
+                }
+                return Text("Hottest of \($0.count) sensors, now \($0.hottest.sensor.name)")
+            }
         case .fan: fan.map { Text("Range \(Int($0.minimumRPM).formatted())–\(Int($0.maximumRPM).formatted()) rpm") }
         case .systemPower: Text("Everything this Mac is using, including the display")
         }
@@ -238,7 +267,7 @@ struct HistoryDetailView: View {
     private var current: Double? {
         switch target {
         case .sensor: reading?.celsius
-        case .category: summary?.hottest.celsius
+        case .category: showHottest ? summary?.hottest.celsius : summary?.displayCelsius
         case .fan: fan?.currentRPM
         case .systemPower: model.snapshot.systemPower
         }

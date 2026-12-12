@@ -36,12 +36,14 @@ public actor HardwareMonitor {
 
     public func snapshot(at date: Date = Date()) -> HardwareSnapshot {
         let sensors = self.sensors ?? discover()
+        let sample = sensorProvider.read(sensors)
         return HardwareSnapshot(
             date: date,
-            readings: sensorProvider.read(sensors),
+            readings: sample.readings,
             fans: readFans(),
             battery: readBattery(at: date),
-            systemPower: readSystemPower()
+            systemPower: readSystemPower(),
+            cpuAverage: sample.cpuAverage
         )
     }
 

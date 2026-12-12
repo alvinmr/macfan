@@ -41,8 +41,19 @@ struct MenuBarPanel: View {
                     HStack {
                         Label(summary.category.title, systemImage: summary.category.symbol)
                         Spacer()
-                        TemperatureText(celsius: summary.hottest.celsius, font: .body.weight(.medium))
-                            .foregroundStyle(summary.level >= .hot ? summary.level.tint : .primary)
+                        if let average = summary.cpuAverage {
+                            HStack(spacing: Theme.Spacing.xs) {
+                                Text("Avg").font(.caption).foregroundStyle(.secondary)
+                                TemperatureText(celsius: average, font: .body.weight(.medium))
+                            }
+                        }
+                        HStack(spacing: Theme.Spacing.xs) {
+                            if summary.cpuAverage != nil {
+                                Text("Hottest").font(.caption).foregroundStyle(.secondary)
+                            }
+                            TemperatureText(celsius: summary.hottest.celsius, font: .body.weight(.medium))
+                                .foregroundStyle(summary.level >= .hot ? summary.level.tint : .primary)
+                        }
                     }
                 }
                 if let watts = model.snapshot.systemPower {

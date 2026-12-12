@@ -12,6 +12,15 @@ make test    # unit tests
 Or from source without bundling: `swift run MacFan` (alerts and helper installation
 need the bundled app).
 
+With Command Line Tools 27.2 alone, the default SDK may lack the SwiftUI macro
+plugin. If the macOS 26.5 SDK is also installed, you can build and test with it.
+
+```sh
+export SDKROOT="$(xcrun --sdk macosx26.5 --show-sdk-path)"
+swift test --sdk "$SDKROOT" -Xswiftc -plugin-path -Xswiftc "$(xcode-select -p)/usr/lib/swift/host/plugins/testing"
+make app
+```
+
 ## Command line
 
 `macfanctl` reads the same data as the app. Handy for scripts and for bug reports.
@@ -19,6 +28,7 @@ need the bundled app).
 ```sh
 swift run macfanctl sensors        # recognised sensors
 swift run macfanctl sensors --all  # including unidentified ones
+swift run macfanctl cpu            # CPU average (if available) and hottest sensor
 swift run macfanctl fans
 swift run macfanctl battery
 swift run macfanctl power          # system power draw and battery charge rate

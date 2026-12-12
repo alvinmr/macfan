@@ -38,6 +38,9 @@ public enum DiagnosticsReport {
         report.line("macOS", ProcessInfo.processInfo.operatingSystemVersionString)
         report.line("Thermal state", thermalState)
         report.line("SMC", await monitor.hasSMC ? "available" : "not available")
+        if let average = snapshot.cpuAverage {
+            report.line("CPU avg (HID)", String(format: "%.1f °C", average))
+        }
 
         report.section("Fans (\(snapshot.fans.count))")
         if snapshot.fans.isEmpty { report.text("none reported") }

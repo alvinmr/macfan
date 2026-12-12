@@ -119,13 +119,39 @@ public enum SensorCatalog {
         if name.contains("battery") {
             return Classification(category: .battery, nameTemplate: "Battery #", isIdentified: true)
         }
-        if name.contains("tdie") {
+        if name.contains("tdie") || CPUGroup(product: product) != nil {
             return Classification(category: .cpu, nameTemplate: "SoC Die #", isIdentified: true)
         }
         if name.contains("tdev") {
             return Classification(category: .enclosure, nameTemplate: "Logic Board #", isIdentified: true)
         }
         return Classification(category: .other, nameTemplate: product, isIdentified: false)
+    }
+
+    /// In btop's macOS priority order. Each group samples different locations,
+    /// so averaging across groups would give a different metric.
+    private enum CPUGroup: CaseIterable {
+        case acc, die, soc
+
+        init?(product: String) {
+            if product.hasPrefix("eACC") || product.hasPrefix("pACC") { self = .acc }
+            else if product.hasPrefix("PMU tdie") { self = .die }
+            else if product.hasPrefix("SOC MTR Temp Sensor") { self = .soc }
+            else { return nil }
+        }
+    }
+
+    static func cpuAverage(from hidReadings: [SensorReading]) -> Double? {
+        for group in CPUGroup.allCases {
+            let values = hidReadings.compactMap { reading -> Double? in
+                guard reading.sensor.source == .hid, reading.sensor.category == .cpu,
+                      CPUGroup(product: reading.sensor.rawKey) == group,
+                      isPlausible(celsius: reading.celsius) else { return nil }
+                return reading.celsius
+            }
+            if !values.isEmpty { return values.reduce(0, +) / Double(values.count) }
+        }
+        return nil
     }
 
     /// SMC data types that can hold a temperature.

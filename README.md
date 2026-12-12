@@ -63,6 +63,9 @@
   each with a 10-minute sparkline and sensible per-part thresholds (a 90 °C CPU is fine;
   a 50 °C battery is not).
 - One-hour history charts for any card, fan or sensor, with average and peak.
+- On Macs with a supported HID sensor group, Overview and the default menu bar
+  show the CPU average. Click the CPU card to switch between average and hottest
+  readings. Alerts and the Hottest CPU fan curve still follow the hottest sensor.
 - Power draw in watts, plus charge or drain rate and time left on laptops.
 - Battery health: capacity vs. new, cycle count, temperature, and a clear verdict.
 

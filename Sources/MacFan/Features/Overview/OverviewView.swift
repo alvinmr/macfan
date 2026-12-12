@@ -25,7 +25,7 @@ struct OverviewView: View {
                         Button { showDetail(.category(summary.category)) } label: {
                             CategoryCard(
                                 summary: summary,
-                                history: model.history.values(for: HistoryStore.key(for: summary.category))
+                                history: model.history.values(for: HistoryStore.key(for: summary))
                             )
                         }
                         .buttonStyle(PressableButtonStyle())
@@ -117,6 +117,7 @@ private struct StatusHero: View {
 }
 
 private struct CategoryCard: View {
+    @Environment(Preferences.self) private var preferences
     let summary: CategorySummary
     let history: [Double]
 
@@ -130,14 +131,19 @@ private struct CategoryCard: View {
                     LevelBadge(level: summary.level)
                 }
 
-                TemperatureText(celsius: summary.hottest.celsius, font: .system(size: 40, weight: .semibold, design: .rounded))
+                HStack(alignment: .firstTextBaseline, spacing: Theme.Spacing.xs) {
+                    TemperatureText(celsius: summary.displayCelsius, font: .system(size: 40, weight: .semibold, design: .rounded))
+                    if summary.cpuAverage != nil {
+                        Text("Average").font(.callout).foregroundStyle(.secondary)
+                    }
+                }
 
                 Sparkline(values: history, tint: summary.level.tint)
                     .frame(height: 32)
 
                 Text(caption)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(summary.cpuAverage != nil && summary.level >= .warm ? summary.level.tint : .secondary)
                     .lineLimit(1)
             }
         }
@@ -146,7 +152,11 @@ private struct CategoryCard: View {
     }
 
     private var caption: String {
-        summary.count == 1
+        if summary.cpuAverage != nil {
+            let degrees = preferences.unit.format(summary.hottest.celsius)
+            return String(localized: "Hottest \(degrees) · \(summary.hottest.sensor.name)")
+        }
+        return summary.count == 1
             ? summary.hottest.sensor.name
             : String(localized: "Hottest: \(summary.hottest.sensor.name) · \(summary.count) sensors")
     }

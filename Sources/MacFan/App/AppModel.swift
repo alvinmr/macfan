@@ -153,11 +153,6 @@ final class AppModel {
         ThermalStatus(snapshot: snapshot, thermalState: thermalState, hasStarted: hasStarted)
     }
 
-    /// What the menu bar shows: the chosen sensor, else the hottest CPU.
-    var menuBarReading: SensorReading? {
-        preferences.menuBarSensorID.flatMap(snapshot.reading(id:)) ?? snapshot.hottest(in: [.cpu]) ?? snapshot.hottest()
-    }
-
     var fastestFanRPM: Double? {
         snapshot.fans.map(\.currentRPM).max()
     }
@@ -169,7 +164,7 @@ final class AppModel {
     }
 
     func updateMenuBarContent() {
-        let reading = menuBarReading
+        let reading = snapshot.menuBarTemperature(sensorID: preferences.menuBarSensorID)
         let temperature = reading.map { preferences.unit.format($0.celsius) }
         let rpm = fastestFanRPM.map { Int($0.rounded()).formatted() }
         let content = switch preferences.menuBarDisplay {
