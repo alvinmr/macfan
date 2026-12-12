@@ -25,7 +25,7 @@ final class Preferences {
         didSet { defaults.set(menuBarDisplay.rawValue, forKey: Key.menuBarDisplay) }
     }
 
-    /// Sensor shown in the menu bar; `nil` means the hottest CPU sensor.
+    /// A nil selection uses the CPU average when available, then the hottest CPU.
     var menuBarSensorID: String? {
         didSet { defaults.set(menuBarSensorID, forKey: Key.menuBarSensorID) }
     }

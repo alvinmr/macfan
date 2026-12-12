@@ -49,7 +49,7 @@ Private symbols are bound with `__asm` labels so they never collide with IOKit's
 - **Models** — `Sensor`, `SensorReading`, `SensorCategory` (+ thresholds), `FanStatus`,
   `BatteryInfo`, `HardwareSnapshot`.
 - **Hardware** — `SensorCatalog` (key → name/category rules), `SMCSensorProvider`,
-  `HIDSensorProvider`, `CompositeSensorProvider` (HID only fills categories SMC misses),
+  `HIDSensorProvider`, `CompositeSensorProvider` (SMC takes precedence for individual sensors),
   `HardwareMonitor` (actor; one call → one `HardwareSnapshot`).
 - **Control** — `FanCurve`, `CurvePreset`, `CoolingSettings`, `CoolingPlanner`,
   `SpeedGovernor`, `SafetyPolicy`, `PowerProfiles` (a mode per power source).
@@ -78,6 +78,20 @@ Private symbols are bound with `__asm` labels so they never collide with IOKit's
 Stored data is a promise across updates: `InsightsData` carries a version and sets aside
 files it can't read instead of overwriting them, and `SettingsFormatTests` and the
 Insights tests keep files from earlier versions that must keep loading.
+
+#### CPU readings
+
+The CPU card and the default menu bar value use a separate HID average when available.
+MacFan uses the first group with valid readings in the same order as
+[btop on macOS](https://github.com/aristocratos/btop/blob/v1.4.8/src/osx/sensors.cpp#L120-L166)
+(`eACC` and `pACC` together, then `PMU tdie`, then `SOC MTR Temp Sensor`).
+MacFan keeps fractional degrees through averaging. When no group reports, the display
+falls back to the hottest CPU sensor. History keeps the two series separate.
+
+On M3 Pro, `Tf1*` and `Tf2*` include thermal control parameters such as the
+`Tf16` and `Tf26` setpoints. They remain visible in `macfanctl keys` for diagnostics.
+Sensor discovery skips them before they can reach charts, alerts or fan curves.
+See [measurements on Mac15,7](https://github.com/s1mptom/GlassFan#measured-on-the-hardware).
 
 ### `MacFanXPC`
 `MacFanHelperProtocol` and `HelperConstants` (bundle IDs, Mach service name, watchdog

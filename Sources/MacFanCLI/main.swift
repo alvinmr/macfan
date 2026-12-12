@@ -9,6 +9,7 @@ let usage = """
     usage: macfanctl <command>
 
       sensors [--all]   Temperatures MacFan recognises (--all includes unidentified ones)
+      cpu               CPU average (when available) and hottest sensor
       fans              Fan speeds and limits
       battery           Battery health
       power             System power draw and battery charge rate
@@ -21,6 +22,17 @@ let arguments = CommandLine.arguments.dropFirst()
 let monitor = HardwareMonitor()
 
 switch arguments.first {
+case "cpu":
+    let snapshot = await monitor.snapshot()
+    if let average = snapshot.cpuAverage {
+        print(String(format: "CPU average (HID)  %.1f °C", average))
+    }
+    if let hottest = snapshot.hottest(in: [.cpu]) {
+        print(String(format: "Hottest CPU        %.1f °C", hottest.celsius) + " (\(hottest.sensor.rawKey))")
+    } else {
+        print("No CPU sensors found.")
+    }
+
 case "sensors":
     let showAll = arguments.contains("--all")
     let snapshot = await monitor.snapshot()
@@ -84,8 +96,8 @@ case "keys":
         for key in try smc.allKeys() where key.name.hasPrefix("T") {
             guard let info = try? smc.info(for: key), SensorCatalog.isTemperatureType(info.dataType) else { continue }
             let value = smc.double(key).map { String(format: "%7.2f", $0) } ?? "      ?"
-            let classification = SensorCatalog.classify(smcKey: key.name)
-            let label = classification.isIdentified ? classification.nameTemplate : "—"
+            let classification = SensorCatalog.classify(smcKey: key.name, chip: HardwareMonitor.chipName)
+            let label = classification.map { $0.isIdentified ? $0.nameTemplate : "—" } ?? "Thermal control"
             print("\(key.name)  \(info.dataType)  \(value)  \(label)")
         }
     } catch {

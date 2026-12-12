@@ -90,6 +90,17 @@ public enum SensorCatalog {
         .map(\.pattern)
         .filter { !$0.contains("?") }
 
+    /// A floating-point SMC key can be a controller setting. Exclude these before
+    /// discovery so even a saved curve or a pinned sensor can't use a setpoint.
+    public static func classify(smcKey key: String, chip: String?) -> Classification? {
+        // M3 Pro (Mac15,7): the two control blocks include Tf16 and Tf26, which
+        // stay fixed while Te/Tp temperatures change. Other chips reuse Tf keys.
+        if chip == "Apple M3 Pro", key.hasPrefix("Tf1") || key.hasPrefix("Tf2") {
+            return nil
+        }
+        return classify(smcKey: key)
+    }
+
     public static func classify(smcKey key: String) -> Classification {
         if let rule = smcRules.first(where: { matches(key, pattern: $0.pattern) }) {
             return Classification(category: rule.category, nameTemplate: rule.name, isIdentified: true)
@@ -108,13 +119,39 @@ public enum SensorCatalog {
         if name.contains("battery") {
             return Classification(category: .battery, nameTemplate: "Battery #", isIdentified: true)
         }
-        if name.contains("tdie") {
+        if name.contains("tdie") || CPUGroup(product: product) != nil {
             return Classification(category: .cpu, nameTemplate: "SoC Die #", isIdentified: true)
         }
         if name.contains("tdev") {
             return Classification(category: .enclosure, nameTemplate: "Logic Board #", isIdentified: true)
         }
         return Classification(category: .other, nameTemplate: product, isIdentified: false)
+    }
+
+    /// In btop's macOS priority order. Each group samples different locations,
+    /// so averaging across groups would give a different metric.
+    private enum CPUGroup: CaseIterable {
+        case acc, die, soc
+
+        init?(product: String) {
+            if product.hasPrefix("eACC") || product.hasPrefix("pACC") { self = .acc }
+            else if product.hasPrefix("PMU tdie") { self = .die }
+            else if product.hasPrefix("SOC MTR Temp Sensor") { self = .soc }
+            else { return nil }
+        }
+    }
+
+    static func cpuAverage(from hidReadings: [SensorReading]) -> Double? {
+        for group in CPUGroup.allCases {
+            let values = hidReadings.compactMap { reading -> Double? in
+                guard reading.sensor.source == .hid, reading.sensor.category == .cpu,
+                      CPUGroup(product: reading.sensor.rawKey) == group,
+                      isPlausible(celsius: reading.celsius) else { return nil }
+                return reading.celsius
+            }
+            if !values.isEmpty { return values.reduce(0, +) / Double(values.count) }
+        }
+        return nil
     }
 
     /// SMC data types that can hold a temperature.

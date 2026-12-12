@@ -118,7 +118,7 @@ private struct SensorRow: View {
             preferences.togglePin(reading.id)
         }
         Divider()
-        Button(isInMenuBar ? "Show Hottest CPU in Menu Bar" : "Show in Menu Bar") {
+        Button(isInMenuBar ? "Reset Menu Bar Sensor" : "Show in Menu Bar") {
             preferences.menuBarSensorID = isInMenuBar ? nil : reading.id
         }
         Button("Use for Smart Curve") {

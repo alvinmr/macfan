@@ -102,8 +102,10 @@ private struct GeneralSettings: View {
     }
 
     private var menuBarSensorName: String {
-        guard let id = preferences.menuBarSensorID else { return String(localized: "Hottest CPU") }
-        return model.snapshot.reading(id: id)?.sensor.name ?? id
+        if let id = preferences.menuBarSensorID, let reading = model.snapshot.reading(id: id) {
+            return reading.sensor.name
+        }
+        return model.snapshot.cpuAverage == nil ? String(localized: "Hottest CPU") : String(localized: "CPU average")
     }
 }
 

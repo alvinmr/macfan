@@ -60,8 +60,12 @@ public struct HistoryStore: Sendable {
     }
 
     public static func key(for category: SensorCategory) -> String { "category.\(category.rawValue)" }
+    public static func key(for summary: CategorySummary) -> String {
+        summary.cpuAverage == nil ? key(for: summary.category) : cpuAverageKey
+    }
     public static func key(forFan index: Int) -> String { "fan.\(index)" }
     public static let systemPowerKey = "power.system"
+    public static let cpuAverageKey = "cpu.average"
 
     public mutating func record(_ snapshot: HardwareSnapshot) {
         let date = snapshot.date
@@ -70,6 +74,9 @@ public struct HistoryStore: Sendable {
         }
         for summary in snapshot.summaries(includeUnidentified: true) {
             append(summary.hottest.celsius, to: Self.key(for: summary.category), at: date)
+            if let average = summary.cpuAverage {
+                append(average, to: Self.cpuAverageKey, at: date)
+            }
         }
         for fan in snapshot.fans {
             append(fan.currentRPM, to: Self.key(forFan: fan.index), at: date)
