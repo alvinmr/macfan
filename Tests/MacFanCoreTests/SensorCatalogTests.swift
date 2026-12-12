@@ -38,6 +38,20 @@ struct SensorCatalogTests {
         #expect(result.nameTemplate == "Sensor TZZZ")
     }
 
+    @Test(arguments: ["Tf14", "Tf16", "Tf1D", "Tf24", "Tf26", "Tf2E"])
+    func `M3 Pro thermal control blocks are excluded from discovery`(key: String) {
+        #expect(SensorCatalog.classify(smcKey: key, chip: "Apple M3 Pro") == nil)
+        #expect(SensorCatalog.classify(smcKey: key, chip: "Apple M4") != nil)
+    }
+
+    @Test func `M3 Pro keeps CPU sensors outside the control blocks`() {
+        for key in ["Te05", "Tp0z", "Tp1K", "Tf04", "Tf44"] {
+            #expect(SensorCatalog.classify(smcKey: key, chip: "Apple M3 Pro")?.category == .cpu)
+        }
+        #expect(SensorCatalog.classify(smcKey: "Tg05", chip: "Apple M3 Pro")?.category == .gpu)
+        #expect(SensorCatalog.classify(smcKey: "TZZZ", chip: "Apple M3 Pro")?.isIdentified == false)
+    }
+
     @Test func `airflow keys below room temperature are not airflow`() {
         #expect(!SensorCatalog.classify(smcKey: "Ta05").isIdentified)
     }
