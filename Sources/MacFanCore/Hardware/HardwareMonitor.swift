@@ -8,6 +8,9 @@ import SMCKit
 /// SMC keys (~0.5 s), which would hang the UI, and because it owns non-`Sendable`
 /// providers that must only ever be touched from one place.
 public actor HardwareMonitor {
+    public static let chipName = sysctlString("machdep.cpu.brand_string")
+    static let modelName = sysctlString("hw.model")
+
     /// Health changes slowly, but charge rate and time left are live numbers. A full
     /// IORegistry read takes about 0.3 ms on an M1 Pro, so every few seconds costs nothing.
     private static let batteryRefreshInterval: TimeInterval = 5
@@ -48,6 +51,15 @@ public actor HardwareMonitor {
         let found = sensorProvider.discover()
         sensors = found
         return found
+    }
+
+    private static func sysctlString(_ name: String) -> String? {
+        var size = 0
+        guard sysctlbyname(name, nil, &size, nil, 0) == 0, size > 0 else { return nil }
+        var buffer = [CChar](repeating: 0, count: size)
+        guard sysctlbyname(name, &buffer, &size, nil, 0) == 0 else { return nil }
+        let bytes = buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }
+        return String(decoding: bytes, as: UTF8.self).trimmingCharacters(in: .whitespaces)
     }
 
     private func readFans() -> [FanStatus] {
