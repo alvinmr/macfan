@@ -92,6 +92,7 @@ final class AppModel {
     @ObservationIgnored private let logger = CSVLogger(directory: CSVLogger.defaultDirectory)
     @ObservationIgnored private let log = Logger(subsystem: "io.github.alvinmr.MacFan", category: "model")
     @ObservationIgnored private var loop: Task<Void, Never>?
+    @ObservationIgnored private var refreshRequested = false
     @ObservationIgnored private var pendingSleep: Task<Void, Never>?
     @ObservationIgnored private var lastLogged = Date.distantPast
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
@@ -116,7 +117,10 @@ final class AppModel {
         loop = Task { [weak self] in
             await self?.helper.refresh()
             while let self, !Task.isCancelled {
+                self.refreshRequested = false
                 await self.tick()
+                // Wake can arrive during the tick, before there is a delay to cancel.
+                if self.refreshRequested { continue }
                 let interval = self.preferences.refreshInterval
                 let sleep = Task { _ = try? await Task.sleep(for: .seconds(interval)) }
                 self.pendingSleep = sleep
@@ -127,6 +131,7 @@ final class AppModel {
 
     /// Runs the next tick now instead of waiting — so a mode change takes effect immediately.
     func refreshNow() {
+        refreshRequested = true
         pendingSleep?.cancel()
     }
 
