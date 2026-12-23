@@ -382,7 +382,7 @@ final class AppModel {
         observers.append(workspace.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated {
                 let model = AppModel.shared
-                Task { await model.cooling.suspend() }
+                model.cooling.suspend()
             }
         })
         observers.append(workspace.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { _ in
