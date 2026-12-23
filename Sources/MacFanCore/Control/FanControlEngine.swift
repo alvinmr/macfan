@@ -51,6 +51,7 @@ public final class FanControlEngine {
     @ObservationIgnored private var isSuspended = false
     /// Bumped by `suspend()`. An update started under an older generation stops at its next `await`.
     @ObservationIgnored private var generation = 0
+    @ObservationIgnored private var expectedFanCount = 0
     @ObservationIgnored private let commander: any FanCommanding
 
     public init(commander: any FanCommanding) {
@@ -58,8 +59,19 @@ public final class FanControlEngine {
     }
 
     public func update(settings: CoolingSettings, snapshot: HardwareSnapshot) async {
-        guard !isSuspended, !snapshot.fans.isEmpty else { return }
+        guard !isSuspended else { return }
         let started = generation
+        // A write to one fan refreshes the helper's watchdog for every fan. Never
+        // keep a missing fan in manual mode by driving only its visible siblings.
+        expectedFanCount = max(expectedFanCount, snapshot.expectedFanCount ?? 0, snapshot.fans.count)
+        guard expectedFanCount > 0 else { return }
+        guard snapshot.fans.count == expectedFanCount,
+              snapshot.fans.enumerated().allSatisfy({ $0.offset == $0.element.index }) else {
+            curveTemperature = nil
+            guard await returnToSystem(), generation == started else { return }
+            state = settings.mode == .automatic ? .system : .failed("Missing fan speed readings")
+            return
+        }
 
         switch planner.decide(settings: settings, snapshot: snapshot) {
         case .system(let reason):

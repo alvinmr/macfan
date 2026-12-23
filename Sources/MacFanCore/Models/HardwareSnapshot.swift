@@ -5,6 +5,8 @@ public struct HardwareSnapshot: Sendable {
     public var date: Date
     public var readings: [SensorReading]
     public var fans: [FanStatus]
+    /// Highest fan count reported by the SMC, including fans with unreadable RPM.
+    public var expectedFanCount: Int?
     public var battery: BatteryInfo?
     /// Whole-system power draw in watts, where the SMC reports it (Apple Silicon).
     public var systemPower: Double?
