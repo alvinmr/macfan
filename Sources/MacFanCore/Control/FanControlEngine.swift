@@ -79,13 +79,16 @@ public final class FanControlEngine {
         case .manual(let speed, let temperature):
             curveTemperature = temperature
             guard commander.isReady else {
-                verifier = FanRPMVerifier()
                 state = .needsHelper
                 return
             }
+            if case .controlling = state {
+                rpmFailure = verifier.failure(for: snapshot.fans, at: now())
+            } else {
+                verifier = FanRPMVerifier()
+            }
             // Keep a confirmed fault latched across polls until Automatic is selected.
-            if let failure = rpmFailure ?? verifier.failure(for: snapshot.fans, at: now()) {
-                rpmFailure = failure
+            if let failure = rpmFailure {
                 curveTemperature = nil
                 guard await returnToSystem(), generation == started else { return }
                 state = .failed("\(failure). Check the fan, then select Automatic before retrying")
@@ -125,8 +128,8 @@ public final class FanControlEngine {
     }
 
     public func resume() {
-        verifier = FanRPMVerifier()
         isSuspended = false
+        verifier = FanRPMVerifier()
     }
 
     /// On quit. Synchronous because the process is about to exit.
@@ -143,7 +146,6 @@ public final class FanControlEngine {
     /// restore remains, so the next tick tries again.
     @discardableResult
     private func returnToSystem(keepingState: Bool = false) async -> Bool {
-        verifier = FanRPMVerifier()
         guard mayBeControlling else { return true }
         // Without the helper MacFan can't have written anything this session. Keep the
         // obligation so a leftover manual state is cleared once the helper is ready.
