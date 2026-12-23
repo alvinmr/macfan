@@ -51,8 +51,8 @@ public final class FanControlEngine {
     @ObservationIgnored private var isSuspended = false
     /// Bumped by `suspend()`. An update started under an older generation stops at its next `await`.
     @ObservationIgnored private var generation = 0
-    @ObservationIgnored private var expectedFanCount = 0
     @ObservationIgnored private let commander: any FanCommanding
+    @ObservationIgnored private var expectedFanCount = 0
 
     public init(commander: any FanCommanding) {
         self.commander = commander
