@@ -171,7 +171,7 @@ private struct CoolingStatusBanner: View {
                     "thermometer.medium.slash", .secondary)
         case .failed(let message):
             return ("Fan control ran into a problem",
-                    String(localized: "\(message). MacFan keeps retrying and hands the fans back to macOS whenever it can't apply your setting."),
+                    String(localized: "\(message)."),
                     "exclamationmark.triangle.fill", .red)
         case .system, .controlling, .needsHelper:
             return nil
@@ -373,9 +373,9 @@ private struct CurveSettings: View {
         let degrees = preferences.unit.format(temperature)
         if let fan = model.snapshot.fans.first {
             let rpm = Int(fan.rpm(forSpeed: speed).rounded()).formatted()
-            return String(localized: "At \(degrees) the fans run at \(percent)% (about \(rpm) rpm).")
+            return String(localized: "At \(degrees) the curve requests \(percent)% (about \(rpm) rpm).")
         }
-        return String(localized: "At \(degrees) the fans run at \(percent)%.")
+        return String(localized: "At \(degrees) the curve requests \(percent)%.")
     }
 }
 
