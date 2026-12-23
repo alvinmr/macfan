@@ -22,6 +22,7 @@ public enum CoolingDecision: Hashable, Sendable {
 /// an emergency stays an emergency, and Fixed Speed and Smart Curve hand the fans back.
 public struct CoolingPlanner: Sendable {
     public private(set) var isInEmergency = false
+    private var awaitingRecovery: Set<String> = []
     private var governor = SpeedGovernor()
     /// Every category that has reported so far, to tell "this Mac has no GPU sensor" apart
     /// from "the GPU sensor stopped reporting".
@@ -33,8 +34,17 @@ public struct CoolingPlanner: Sendable {
         let safetyReadings = snapshot.readings.filter { $0.sensor.isIdentified && $0.sensor.category.isSafetyRelevant }
         let hasSafetyData = !safetyReadings.isEmpty
         if hasSafetyData {
-            // Only valid readings can prove an emergency is over.
-            isInEmergency = SafetyPolicy.isEmergency(safetyReadings, wasInEmergency: isInEmergency)
+            // Only the sensor that went critical can confirm it has cooled down.
+            for reading in safetyReadings {
+                let critical = reading.sensor.category.thresholds.critical
+                if reading.celsius >= critical {
+                    awaitingRecovery.insert(reading.id)
+                } else if reading.celsius < critical - SafetyPolicy.recoveryMargin {
+                    awaitingRecovery.remove(reading.id)
+                }
+            }
+            isInEmergency = !awaitingRecovery.isEmpty
+                || SafetyPolicy.isEmergency(safetyReadings, wasInEmergency: isInEmergency)
         }
         let previouslyObserved = observedCategories
         observedCategories.formUnion(snapshot.readings.filter(\.sensor.isIdentified).map(\.sensor.category))
