@@ -130,12 +130,12 @@ struct CoolingPlannerTests {
     @Test func `emergency ends only after cooling down`() {
         var planner = CoolingPlanner()
         let critical = SensorCategory.cpu.thresholds.critical
-        _ = planner.decide(settings: settings(.fixed), snapshot: Fixtures.snapshot([Fixtures.reading(critical)]))
+        _ = planner.decide(settings: settings(.fixed), snapshot: Fixtures.snapshot([Fixtures.reading(critical, id: "cpu")]))
 
-        let slightlyCooler = Fixtures.snapshot([Fixtures.reading(critical - 1)])
+        let slightlyCooler = Fixtures.snapshot([Fixtures.reading(critical - 1, id: "cpu")])
         #expect(planner.decide(settings: settings(.fixed), snapshot: slightlyCooler) == .system(.emergency))
 
-        let cool = Fixtures.snapshot([Fixtures.reading(critical - SafetyPolicy.recoveryMargin - 1)])
+        let cool = Fixtures.snapshot([Fixtures.reading(critical - SafetyPolicy.recoveryMargin - 1, id: "cpu")])
         #expect(planner.decide(settings: settings(.fixed), snapshot: cool) != .system(.emergency))
     }
 

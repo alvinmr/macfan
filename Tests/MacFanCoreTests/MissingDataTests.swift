@@ -25,11 +25,40 @@ struct MissingDataTests {
 
     @Test func `an emergency ends once valid readings show it cooled down`() {
         var planner = CoolingPlanner()
-        _ = planner.decide(settings: settings(.fixed), snapshot: Fixtures.snapshot([Fixtures.reading(critical + 1)]))
+        _ = planner.decide(settings: settings(.fixed), snapshot: Fixtures.snapshot([Fixtures.reading(critical + 1, id: "cpu")]))
         _ = planner.decide(settings: settings(.fixed), snapshot: Fixtures.snapshot([]))
 
-        let cooled = Fixtures.snapshot([Fixtures.reading(critical - SafetyPolicy.recoveryMargin - 1)])
+        let cooled = Fixtures.snapshot([Fixtures.reading(critical - SafetyPolicy.recoveryMargin - 1, id: "cpu")])
         #expect(planner.decide(settings: settings(.fixed), snapshot: cooled) == .manual(speed: 0, temperature: nil))
+    }
+
+    @Test(arguments: [CoolingMode.fixed, .curve])
+    func `a cool battery cannot clear a missing CPU emergency`(mode: CoolingMode) {
+        var planner = CoolingPlanner()
+        var config = settings(mode)
+        config.source = .hottestOverall
+        let battery = Fixtures.reading(30, category: .battery)
+        let hot = Fixtures.reading(critical, id: "cpu")
+        let limit = critical - SafetyPolicy.recoveryMargin
+
+        for readings in [[hot, battery], [battery], [Fixtures.reading(limit, id: "cpu")]] {
+            #expect(planner.decide(settings: config, snapshot: Fixtures.snapshot(readings)) == .system(.emergency))
+        }
+        let cooled = Fixtures.snapshot([Fixtures.reading(limit - 1, id: "cpu")])
+        guard case .manual = planner.decide(settings: config, snapshot: cooled) else {
+            Issue.record("Expected manual control after CPU recovery")
+            return
+        }
+    }
+
+    @Test func `each overheated CPU sensor must report recovery`() {
+        var planner = CoolingPlanner()
+        let hot = Fixtures.snapshot([Fixtures.reading(critical, id: "a"), Fixtures.reading(critical, id: "b")])
+        let first = Fixtures.snapshot([Fixtures.reading(40, id: "a")])
+        let second = Fixtures.snapshot([Fixtures.reading(40, id: "b")])
+        #expect(planner.decide(settings: settings(.fixed), snapshot: hot) == .system(.emergency))
+        #expect(planner.decide(settings: settings(.fixed), snapshot: first) == .system(.emergency))
+        #expect(planner.decide(settings: settings(.fixed), snapshot: second) == .manual(speed: 0, temperature: nil))
     }
 
     @Test(arguments: [CoolingMode.fixed, .curve])
