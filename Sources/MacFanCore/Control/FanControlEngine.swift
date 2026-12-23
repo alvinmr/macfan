@@ -8,8 +8,8 @@ public protocol FanCommanding {
     var isReady: Bool { get }
     func setTarget(rpm: Double, fanIndex: Int) async throws
     func restoreSystemControl() async throws
-    /// A bounded, synchronous hand-back for app termination, when async work can't finish.
-    func restoreSystemControlBlocking()
+    /// A bounded, synchronous hand-back for sleep and termination. True only on confirmation.
+    func restoreSystemControlBlocking() -> Bool
 }
 
 /// Applies `CoolingPlanner` decisions to the hardware.
@@ -19,9 +19,7 @@ public protocol FanCommanding {
 /// does the same if the app vanishes or goes silent.
 ///
 /// The rules that keep that promise:
-/// - `mayBeControlling` is set *before* the first write and cleared only after macOS
-///   confirms it has the fans back, so no failure path loses the obligation to restore.
-/// - A failed hand-back stays visible (`.failed`) and is retried on the next tick.
+/// - Mark control before writing. An unconfirmed hand-back must be retried before new targets.
 /// - `suspend()` invalidates any update in flight; an update checks after every `await`,
 ///   so no target can follow the hand-back.
 @MainActor
@@ -46,8 +44,13 @@ public final class FanControlEngine {
     public private(set) var curveTemperature: Double?
 
     @ObservationIgnored private var planner = CoolingPlanner()
-    /// Starts `true` so a leftover manual state from a crash is cleared on the first tick.
-    @ObservationIgnored private var mayBeControlling = true
+    private enum Ownership {
+        case startup  // Clear leftover manual control if a helper is available.
+        case system
+        case manual
+        case restorePending
+    }
+    @ObservationIgnored private var ownership = Ownership.startup
     @ObservationIgnored private var isSuspended = false
     /// Bumped by `suspend()`. An update started under an older generation stops at its next `await`.
     @ObservationIgnored private var generation = 0
@@ -58,8 +61,13 @@ public final class FanControlEngine {
     }
 
     public func update(settings: CoolingSettings, snapshot: HardwareSnapshot) async {
-        guard !isSuspended, !snapshot.fans.isEmpty else { return }
+        guard !isSuspended else { return }
         let started = generation
+        if ownership == .restorePending {
+            guard await returnToSystem(), generation == started else { return }
+            state = .system
+        }
+        guard !snapshot.fans.isEmpty else { return }
 
         switch planner.decide(settings: settings, snapshot: snapshot) {
         case .system(let reason):
@@ -82,7 +90,7 @@ public final class FanControlEngine {
                 await returnToSystem()
                 return
             }
-            mayBeControlling = true
+            ownership = .manual
             do {
                 // Sent every tick even when unchanged: it doubles as the helper's heartbeat.
                 for fan in snapshot.fans {
@@ -100,11 +108,21 @@ public final class FanControlEngine {
     }
 
     /// Before sleep: give the fans back and stop until `resume()`.
-    public func suspend() async {
+    public func suspend() {
         isSuspended = true
         generation += 1
-        if await returnToSystem() {
+        curveTemperature = nil
+        // Finish the bounded attempt inside the sleep notification, before wake can run.
+        guard needsRestore else {
             state = .system
+            return
+        }
+        ownership = .restorePending
+        if commander.isReady && commander.restoreSystemControlBlocking() {
+            ownership = .system
+            state = .system
+        } else {
+            state = .failed("Couldn't give the fans back to macOS")
         }
     }
 
@@ -116,25 +134,35 @@ public final class FanControlEngine {
     public func shutdown() {
         isSuspended = true
         generation += 1
-        if mayBeControlling, commander.isReady {
-            commander.restoreSystemControlBlocking()
+        if needsRestore, commander.isReady {
+            _ = commander.restoreSystemControlBlocking()
         }
     }
 
-    /// `true` once macOS confirmably has the fans, or MacFan can't have taken them.
-    /// On failure the state becomes `.failed` (unless `keepingState`) and the obligation to
-    /// restore remains, so the next tick tries again.
+    private var needsRestore: Bool {
+        switch ownership {
+        case .startup: commander.isReady
+        case .system: false
+        case .manual, .restorePending: true
+        }
+    }
+
     @discardableResult
     private func returnToSystem(keepingState: Bool = false) async -> Bool {
-        guard mayBeControlling else { return true }
-        // Without the helper MacFan can't have written anything this session. Keep the
-        // obligation so a leftover manual state is cleared once the helper is ready.
-        guard commander.isReady else { return true }
+        guard needsRestore else { return true }
+        ownership = .restorePending
+        guard commander.isReady else {
+            if !keepingState { state = .failed("Couldn't give the fans back to macOS") }
+            return false
+        }
+        let started = generation
         do {
             try await commander.restoreSystemControl()
-            mayBeControlling = false
+            guard generation == started else { return false }
+            ownership = .system
             return true
         } catch {
+            guard generation == started else { return false }
             if !keepingState {
                 state = .failed("Couldn't give the fans back to macOS")
             }
