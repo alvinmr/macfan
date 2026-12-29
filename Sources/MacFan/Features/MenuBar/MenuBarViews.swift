@@ -54,15 +54,8 @@ struct MenuBarPanel: View {
                 }
             }
 
-            if !model.topApps.isEmpty {
-                Divider()
-                VStack(alignment: .leading, spacing: Theme.Spacing.s) {
-                    Text("Using the CPU").font(.caption).foregroundStyle(.secondary)
-                    ForEach(model.topApps.prefix(3)) { app in
-                        AppActivityRow(app: app)
-                    }
-                }
-            }
+            Divider()
+            activity
 
             if !model.snapshot.fans.isEmpty {
                 Divider()
@@ -94,6 +87,26 @@ struct MenuBarPanel: View {
             }
         }
         .accessibilityElement(children: .combine)
+    }
+
+    // MenuBarExtra can reopen with its previous window height. Keep the three
+    // rows in the layout while watchActivity clears and resamples the list.
+    private var activity: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.s) {
+            Text("Using the CPU").font(.caption).foregroundStyle(.secondary)
+            ForEach(0..<3) { index in
+                if model.topApps.indices.contains(index) {
+                    AppActivityRow(app: model.topApps[index])
+                } else {
+                    Color.clear.frame(height: AppActivityRow.iconSize)
+                }
+            }
+        }
+        .overlay {
+            if model.topApps.isEmpty {
+                ProgressView("Measuring…").controlSize(.small)
+            }
+        }
     }
 
     private var fans: some View {
