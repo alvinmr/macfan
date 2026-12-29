@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.1](https://github.com/alvinmr/macfan/compare/v0.7.0...v0.7.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* exclude M3 Pro thermal control keys from CPU sensor discovery ([#32](https://github.com/alvinmr/macfan/issues/32)) ([4b5f8e1](https://github.com/alvinmr/macfan/commit/4b5f8e18c34d959502f57914296023ea40cd1c0a))
+
 ## [0.7.0](https://github.com/alvinmr/macfan/compare/v0.6.0...v0.7.0) (2026-12-01)
 
 
