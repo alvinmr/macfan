@@ -2,6 +2,8 @@ import Foundation
 
 /// Everything MacFan knows about the hardware at one moment.
 public struct HardwareSnapshot: Sendable {
+    /// Monotonic start of the sensor read, independent of wall-clock adjustments.
+    public let sampleStarted: ContinuousClock.Instant
     public var date: Date
     public var readings: [SensorReading]
     public var fans: [FanStatus]
@@ -9,7 +11,11 @@ public struct HardwareSnapshot: Sendable {
     /// Whole-system power draw in watts, where the SMC reports it (Apple Silicon).
     public var systemPower: Double?
 
-    public init(date: Date, readings: [SensorReading], fans: [FanStatus], battery: BatteryInfo?, systemPower: Double? = nil) {
+    public init(
+        date: Date, readings: [SensorReading], fans: [FanStatus], battery: BatteryInfo?,
+        systemPower: Double? = nil, sampleStarted: ContinuousClock.Instant = .now
+    ) {
+        self.sampleStarted = sampleStarted
         self.date = date
         self.readings = readings
         self.fans = fans

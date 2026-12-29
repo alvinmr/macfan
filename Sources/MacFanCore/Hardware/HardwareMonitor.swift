@@ -32,13 +32,15 @@ public actor HardwareMonitor {
     public var hasSMC: Bool { fanControl != nil }
 
     public func snapshot(at date: Date = Date()) -> HardwareSnapshot {
+        let sampleStarted = ContinuousClock.now
         let sensors = self.sensors ?? discover()
         return HardwareSnapshot(
             date: date,
             readings: sensorProvider.read(sensors),
             fans: readFans(),
             battery: readBattery(at: date),
-            systemPower: readSystemPower()
+            systemPower: readSystemPower(),
+            sampleStarted: sampleStarted
         )
     }
 
