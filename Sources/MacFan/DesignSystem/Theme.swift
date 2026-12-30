@@ -56,7 +56,7 @@ extension TemperatureLevel {
         }
     }
 
-    var label: LocalizedStringKey {
+    var label: LocalizedStringResource {
         switch self {
         case .cool: "Cool"
         case .warm: "Warm"

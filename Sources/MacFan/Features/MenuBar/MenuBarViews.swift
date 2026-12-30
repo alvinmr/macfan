@@ -48,7 +48,8 @@ private struct MenuBarReadout: View {
         case .both: [content.temperature, content.rpm.map { "\($0) RPM" }]
         case .iconOnly: []
         }
-        return (["MacFan"] + readings.compactMap { $0 }).joined(separator: ", ")
+        let severity = content.level.map { String(localized: $0.label) }
+        return (["MacFan", severity] + readings).compactMap { $0 }.joined(separator: ", ")
     }
 
     var body: some View {
@@ -56,7 +57,7 @@ private struct MenuBarReadout: View {
             if display == .fanSpeed {
                 Image(systemName: "fan")
             } else if display == .iconOnly || showsThermometer {
-                Image(systemName: content.level.symbol)
+                Image(systemName: (content.level ?? .cool).symbol)
                     .frame(width: 18)
             }
             switch display {
