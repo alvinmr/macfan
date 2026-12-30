@@ -85,7 +85,8 @@ case "keys":
             guard let info = try? smc.info(for: key), SensorCatalog.isTemperatureType(info.dataType) else { continue }
             let value = smc.double(key).map { String(format: "%7.2f", $0) } ?? "      ?"
             let classification = SensorCatalog.classify(smcKey: key.name, chip: HardwareMonitor.chipName)
-            let label = classification.map { $0.isIdentified ? $0.nameTemplate : "—" } ?? "Thermal control"
+            let label = classification.map { $0.isIdentified ? $0.nameTemplate : "—" }
+                ?? SensorCatalog.exclusionReason(smcKey: key.name, chip: HardwareMonitor.chipName) ?? "—"
             print("\(key.name)  \(info.dataType)  \(value)  \(label)")
         }
     } catch {

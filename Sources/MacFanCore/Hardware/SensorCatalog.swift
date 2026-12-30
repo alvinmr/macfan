@@ -90,14 +90,30 @@ public enum SensorCatalog {
         .map(\.pattern)
         .filter { !$0.contains("?") }
 
-    /// A floating-point SMC key can be a controller setting. Exclude these before
-    /// discovery so even a saved curve or a pinned sensor can't use a setpoint.
-    public static func classify(smcKey key: String, chip: String?) -> Classification? {
+    /// These keys remain visible in `macfanctl keys` but cannot drive a curve.
+    public static func exclusionReason(smcKey key: String, chip: String?) -> String? {
         // M3 Pro (Mac15,7): the two control blocks include Tf16 and Tf26, which
         // stay fixed while Te/Tp temperatures change. Other chips reuse Tf keys.
         if chip == "Apple M3 Pro", key.hasPrefix("Tf1") || key.hasPrefix("Tf2") {
+            return "Thermal control"
+        }
+        guard chip == "Apple M5 Ultra" else { return nil }
+        // Mac17,15: these readings held their values through cooldown, even
+        // when they rose under load. Adjacent Tf?4 keys cooled normally.
+        switch key {
+        case "Tf06", "Tf16", "Tf26", "Tf36", "Tf46", "Tf56", "Tf66", "Tf76", "Tf86", "Tf96":
+            return "Excluded (retained reading)"
+        case "TVmS":
+            // Matched TVMR clamped to 40...46 °C in the Mac17,15 traces.
+            return "Excluded (clamped reading)"
+        default:
             return nil
         }
+    }
+
+    /// Filter before discovery so saved sensor IDs cannot select a non-live reading.
+    public static func classify(smcKey key: String, chip: String?) -> Classification? {
+        guard exclusionReason(smcKey: key, chip: chip) == nil else { return nil }
         return classify(smcKey: key)
     }
 
