@@ -13,6 +13,43 @@ struct FanRPMTests {
                   maximumRPM: 6000, targetRPM: target, isManual: true)
     }
 
+    @Test func `switching power profiles cannot acknowledge a stalled fan`() async {
+        let clock = Clock()
+        let commander = FakeCommander()
+        let engine = FanControlEngine(commander: commander, now: { clock.time })
+        var profiles = PowerProfiles()
+        profiles.isEnabled = true
+        var settings = CoolingSettings()
+        settings.mode = profiles.mode(onBattery: false)
+        let snapshot = Fixtures.snapshot([Fixtures.reading(70)], fans: [Fixtures.fan(current: 0)])
+        for _ in 0...12 {
+            await engine.update(settings: settings, snapshot: snapshot)
+            clock.time += .seconds(1)
+        }
+        guard case .failed = engine.state else {
+            Issue.record("Expected the stall to stop manual control")
+            return
+        }
+        let before = commander.log
+        settings.mode = profiles.mode(onBattery: true)
+        await engine.update(settings: settings, snapshot: snapshot)
+        #expect(engine.state == .system)
+        settings.mode = profiles.mode(onBattery: false)
+        await engine.update(settings: settings, snapshot: snapshot)
+        #expect(commander.log == before)
+        guard case .failed = engine.state else {
+            Issue.record("Expected the fault to survive the power change")
+            return
+        }
+
+        engine.userSelectedAutomatic()
+        settings.mode = .automatic
+        await engine.update(settings: settings, snapshot: snapshot)
+        settings.mode = profiles.mode(onBattery: false)
+        await engine.update(settings: settings, snapshot: snapshot)
+        #expect(commander.log == before + ["target 0"])
+    }
+
     @Test(arguments: [0.0, 1200.0, 4700.0])
     func `sustained underspeed hands back both fans until Automatic`(actual: Double) async {
         let clock = Clock()
@@ -35,6 +72,7 @@ struct FanRPMTests {
         let before = commander.log
         await engine.update(settings: settings, snapshot: snapshot)
         #expect(commander.log == before)
+        engine.userSelectedAutomatic()
         settings.mode = .automatic
         await engine.update(settings: settings, snapshot: snapshot)
         settings.mode = .max

@@ -62,6 +62,12 @@ public final class FanControlEngine {
         self.commander = commander
     }
 
+    /// Only an explicit Automatic selection acknowledges a fault. Power profiles
+    /// can also request Automatic and must leave the fault latched.
+    public func userSelectedAutomatic() {
+        rpmFailure = nil
+    }
+
     public func update(settings: CoolingSettings, snapshot: HardwareSnapshot) async {
         guard !isSuspended, !snapshot.fans.isEmpty else { return }
         let started = generation
@@ -79,7 +85,6 @@ public final class FanControlEngine {
         case .system(let reason):
             curveTemperature = nil
             guard await returnToSystem(), generation == started else { return }
-            if reason == .userChoice { rpmFailure = nil }
             state = switch reason {
             case .userChoice: .system
             case .emergency: .emergency
