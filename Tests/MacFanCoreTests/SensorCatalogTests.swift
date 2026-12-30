@@ -52,6 +52,29 @@ struct SensorCatalogTests {
         #expect(SensorCatalog.classify(smcKey: "TZZZ", chip: "Apple M3 Pro")?.isIdentified == false)
     }
 
+    @Test func `M5 Ultra excludes only the measured numeric Tf control keys`() {
+        for digit in 0...9 {
+            let key = "Tf\(digit)6"
+            #expect(SensorCatalog.classify(smcKey: key, chip: "Apple M5 Ultra") == nil)
+            #expect(SensorCatalog.classify(smcKey: key, chip: "Apple M5")?.category == .cpu)
+            #expect(SensorCatalog.classify(smcKey: key, chip: "Apple M4")?.category == .cpu)
+        }
+        for key in ["Tf04", "Tf18", "Tf69", "Tf0A", "Tf5B", "TfA6", "Tp02"] {
+            #expect(SensorCatalog.classify(smcKey: key, chip: "Apple M5 Ultra")?.category == .cpu)
+        }
+    }
+
+    @Test func `M5 and M5 Ultra exclude TVmS and retain live power readings`() {
+        for chip in ["Apple M5", "Apple M5 Ultra"] {
+            #expect(SensorCatalog.classify(smcKey: "TVmS", chip: chip) == nil)
+            for key in ["TVD0", "TVDC", "TVDG"] {
+                #expect(SensorCatalog.classify(smcKey: key, chip: chip)?.category == .power)
+            }
+        }
+        #expect(SensorCatalog.classify(smcKey: "TVmS", chip: "Apple M4")?.category == .power)
+        #expect(SensorCatalog.classify(smcKey: "TVmS", chip: nil)?.category == .power)
+    }
+
     @Test func `airflow keys below room temperature are not airflow`() {
         #expect(!SensorCatalog.classify(smcKey: "Ta05").isIdentified)
     }

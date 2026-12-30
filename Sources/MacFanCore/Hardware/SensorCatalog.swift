@@ -98,6 +98,15 @@ public enum SensorCatalog {
         if chip == "Apple M3 Pro", key.hasPrefix("Tf1") || key.hasPrefix("Tf2") {
             return nil
         }
+        // M5 Ultra (Mac17,15): Tf06 through Tf96 stay fixed during CPU and
+        // GPU workloads while nearby Tf readings change. TVmS also stays
+        // fixed on the base M5 (Mac17,3). Values can vary between sessions.
+        if chip == "Apple M5 Ultra", matches(key, pattern: "Tf?6"), key.dropFirst(2).first?.isNumber == true {
+            return nil
+        }
+        if key == "TVmS", chip == "Apple M5" || chip == "Apple M5 Ultra" {
+            return nil
+        }
         return classify(smcKey: key)
     }
 
