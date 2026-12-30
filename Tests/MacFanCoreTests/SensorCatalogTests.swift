@@ -52,27 +52,42 @@ struct SensorCatalogTests {
         #expect(SensorCatalog.classify(smcKey: "TZZZ", chip: "Apple M3 Pro")?.isIdentified == false)
     }
 
-    @Test func `M5 Ultra excludes only the measured numeric Tf control keys`() {
-        for digit in 0...9 {
-            let key = "Tf\(digit)6"
+    @Test func `M5 Ultra exclusions are limited to the measured keys and chip`() {
+        for key in (0...9).map({ "Tf\($0)6" }) + ["TVmS"] {
             #expect(SensorCatalog.classify(smcKey: key, chip: "Apple M5 Ultra") == nil)
-            #expect(SensorCatalog.classify(smcKey: key, chip: "Apple M5")?.category == .cpu)
-            #expect(SensorCatalog.classify(smcKey: key, chip: "Apple M4")?.category == .cpu)
+            for chip: String? in ["Apple M4", "Apple M5", "Apple M5 Pro", "Apple M5 Max", nil] {
+                #expect(SensorCatalog.classify(smcKey: key, chip: chip)?.isIdentified == true)
+            }
         }
         for key in ["Tf04", "Tf18", "Tf69", "Tf0A", "Tf5B", "TfA6", "Tp02"] {
             #expect(SensorCatalog.classify(smcKey: key, chip: "Apple M5 Ultra")?.category == .cpu)
         }
+        for key in ["TVD0", "TVDC", "TVDG", "TVMR"] {
+            #expect(SensorCatalog.classify(smcKey: key, chip: "Apple M5 Ultra")?.category == .power)
+        }
     }
 
-    @Test func `M5 and M5 Ultra exclude TVmS and retain live power readings`() {
-        for chip in ["Apple M5", "Apple M5 Ultra"] {
-            #expect(SensorCatalog.classify(smcKey: "TVmS", chip: chip) == nil)
-            for key in ["TVD0", "TVDC", "TVDG"] {
-                #expect(SensorCatalog.classify(smcKey: key, chip: chip)?.category == .power)
+    @Test func `M5 Ultra curve sources cool down even when a retained reading rises`() {
+        // Mac17,15, four keys sampled across GPU and combined load runs with recovery.
+        for (tf34, tf36, tvmr, tvms) in [
+            (28.01, 48.97, 30.25, 40.00),
+            (54.94, 56.09, 39.87, 40.00),
+            (40.25, 56.09, 40.38, 40.38),
+            (36.52, 56.09, 38.55, 40.00),
+            (63.09, 64.57, 48.35, 46.00),
+            (48.47, 64.91, 47.41, 46.00),
+        ] {
+            let keys = [("Tf34", tf34), ("Tf36", tf36), ("TVMR", tvmr), ("TVmS", tvms)]
+            let readings = keys.compactMap { key, value -> SensorReading? in
+                guard let sensor = SensorCatalog.classify(smcKey: key, chip: "Apple M5 Ultra") else { return nil }
+                return Fixtures.reading(value, category: sensor.category, id: "smc.\(key)", identified: sensor.isIdentified)
             }
+            let snapshot = Fixtures.snapshot(readings)
+            #expect(TemperatureSource.hottestCPU.temperature(in: snapshot) == tf34)
+            #expect(TemperatureSource.hottestOverall.temperature(in: snapshot) == max(tf34, tvmr))
+            #expect(TemperatureSource.sensor(id: "smc.Tf36").temperature(in: snapshot) == nil)
+            #expect(TemperatureSource.sensor(id: "smc.TVmS").temperature(in: snapshot) == nil)
         }
-        #expect(SensorCatalog.classify(smcKey: "TVmS", chip: "Apple M4")?.category == .power)
-        #expect(SensorCatalog.classify(smcKey: "TVmS", chip: nil)?.category == .power)
     }
 
     @Test func `airflow keys below room temperature are not airflow`() {
