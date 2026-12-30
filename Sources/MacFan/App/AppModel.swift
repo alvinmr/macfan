@@ -323,6 +323,11 @@ final class AppModel {
     // MARK: Actions
 
     func setCoolingMode(_ mode: CoolingMode) {
+        if mode == .automatic { cooling.userSelectedAutomatic() }
+        applyCoolingMode(mode)
+    }
+
+    private func applyCoolingMode(_ mode: CoolingMode) {
         preferences.cooling.mode = mode
         refreshNow()
     }
@@ -330,7 +335,7 @@ final class AppModel {
     func setPowerProfilesEnabled(_ enabled: Bool) {
         preferences.powerProfiles.isEnabled = enabled
         if enabled, let isOnBattery {
-            setCoolingMode(preferences.powerProfiles.mode(onBattery: isOnBattery))
+            applyCoolingMode(preferences.powerProfiles.mode(onBattery: isOnBattery))
         }
     }
 
@@ -370,7 +375,7 @@ final class AppModel {
         let isLaunch = isOnBattery == nil
         isOnBattery = onBattery
         if preferences.powerProfiles.isEnabled {
-            setCoolingMode(preferences.powerProfiles.mode(onBattery: onBattery))
+            applyCoolingMode(preferences.powerProfiles.mode(onBattery: onBattery))
         }
         if !isLaunch {
             Task {

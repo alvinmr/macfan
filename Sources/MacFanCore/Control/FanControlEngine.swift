@@ -45,6 +45,9 @@ public final class FanControlEngine {
     /// The temperature the curve is reacting to right now.
     public private(set) var curveTemperature: Double?
 
+    @ObservationIgnored private var verifier = FanRPMVerifier()
+    @ObservationIgnored private var rpmFailure: String?
+    @ObservationIgnored private let now: () -> ContinuousClock.Instant
     @ObservationIgnored private var planner = CoolingPlanner()
     /// Starts `true` so a leftover manual state from a crash is cleared on the first tick.
     @ObservationIgnored private var mayBeControlling = true
@@ -54,8 +57,15 @@ public final class FanControlEngine {
     @ObservationIgnored private var lastWake: ContinuousClock.Instant?
     @ObservationIgnored private let commander: any FanCommanding
 
-    public init(commander: any FanCommanding) {
+    public init(commander: any FanCommanding, now: @escaping () -> ContinuousClock.Instant = { .now }) {
+        self.now = now
         self.commander = commander
+    }
+
+    /// Only an explicit Automatic selection acknowledges a fault. Power profiles
+    /// can also request Automatic and must leave the fault latched.
+    public func userSelectedAutomatic() {
+        rpmFailure = nil
     }
 
     public func update(settings: CoolingSettings, snapshot: HardwareSnapshot) async {
@@ -87,6 +97,18 @@ public final class FanControlEngine {
                 state = .needsHelper
                 return
             }
+            if case .controlling = state {
+                rpmFailure = verifier.failure(for: snapshot.fans, at: now())
+            } else {
+                verifier = FanRPMVerifier()
+            }
+            // Keep a confirmed fault latched across polls until Automatic is selected.
+            if let failure = rpmFailure {
+                curveTemperature = nil
+                guard await returnToSystem(), generation == started else { return }
+                state = .failed("\(failure). Check the fan, then select Automatic before retrying")
+                return
+            }
             guard snapshot.fans.allSatisfy(\.hasKnownLimits) else {
                 state = .failed("This Mac didn't report its fans' speed limits")
                 await returnToSystem()
@@ -96,8 +118,10 @@ public final class FanControlEngine {
             do {
                 // Sent every tick even when unchanged: it doubles as the helper's heartbeat.
                 for fan in snapshot.fans {
-                    try await commander.setTarget(rpm: fan.rpm(forSpeed: speed), fanIndex: fan.index)
+                    let rpm = fan.rpm(forSpeed: speed)
+                    try await commander.setTarget(rpm: rpm, fanIndex: fan.index)
                     guard generation == started else { return }
+                    verifier.sent(rpm, to: fan.index)
                 }
                 state = .controlling(speed: speed)
             } catch {
@@ -121,6 +145,7 @@ public final class FanControlEngine {
     public func resume() {
         lastWake = .now
         isSuspended = false
+        verifier = FanRPMVerifier()
     }
 
     /// On quit. Synchronous because the process is about to exit.
