@@ -199,17 +199,23 @@ final class HelperManager {
         try? await restoreSystemControl()
     }
 
-    /// Blocks for at most two seconds. Only for app termination, where async work can't finish.
+    /// Blocks for at most two seconds. Used only before sleep and on termination.
     ///
     /// Uses the *asynchronous* proxy on purpose: its reply and error handlers run on XPC's
     /// own queue, so the main thread can wait on the semaphore with a real deadline. A
     /// synchronous proxy would block inside the call itself, before any timeout applied.
-    func restoreSystemControlBlocking() {
-        guard isReady else { return }
+    func restoreSystemControlBlocking() -> Bool {
+        guard isReady else { return false }
         let done = DispatchSemaphore(value: 0)
+        let confirmed = OSAllocatedUnfairLock(initialState: false)
         let proxy = activeConnection().remoteObjectProxyWithErrorHandler { @Sendable _ in done.signal() }
-        (proxy as? MacFanHelperProtocol)?.restoreSystemControl { @Sendable _ in done.signal() }
-        _ = done.wait(timeout: .now() + 2)
+        guard let helper = proxy as? MacFanHelperProtocol else { return false }
+        helper.restoreSystemControl { @Sendable error in
+            if error == nil { confirmed.withLock { $0 = true } }
+            done.signal()
+        }
+        guard done.wait(timeout: .now() + 2) == .success else { return false }
+        return confirmed.withLock { $0 }
     }
 
     // MARK: XPC plumbing
