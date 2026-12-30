@@ -85,7 +85,9 @@ final class AppModel {
     @ObservationIgnored private var lastCoolingState = ""
     @ObservationIgnored private let activity = ActivityMonitor()
     @ObservationIgnored private var activityWatchers = 0
-    @ObservationIgnored private var lastActivitySample = Date.distantPast
+    @ObservationIgnored private var activitySampling = ActivitySampling()
+    @ObservationIgnored private var cachedActivity: (apps: [AppActivity], busy: Double)?
+    @ObservationIgnored private var samplingActivity = false
     @ObservationIgnored private var powerSourceNotification: CFRunLoopSource?
     @ObservationIgnored private var isOnBattery: Bool?
     @ObservationIgnored private let alerts = AlertCenter()
@@ -206,35 +208,53 @@ final class AppModel {
     /// Keeps `topApps` current for as long as the calling task runs. Use from `whileVisible`
     /// on views that show it, so MacFan only walks the process list while someone is looking.
     func watchActivity() async {
+        guard !Task.isCancelled else { return }
         activityWatchers += 1
+        defer {
+            activityWatchers -= 1
+            if activityWatchers == 0 {
+                topApps = []
+                cpuBusy = nil
+            }
+        }
         if activityWatchers == 1 {
-            lastActivitySample = .distantPast
-            await sampleActivity()
+            if !samplingActivity, let cachedActivity, activitySampling.canReuse(at: Date(), refreshInterval: preferences.refreshInterval) {
+                topApps = cachedActivity.apps
+                cpuBusy = cachedActivity.busy
+            } else {
+                await sampleActivity()
+            }
+        }
+        // A cold start needs two counter reads. Only wait once, and let the normal
+        // tick win if it already produced a result. Closing the view cancels the wait.
+        if cpuBusy == nil {
+            do { try await Task.sleep(for: .seconds(ActivitySampling.firstInterval)) }
+            catch { return }
+            if cpuBusy == nil { await sampleActivity() }
         }
         while !Task.isCancelled {
             try? await Task.sleep(for: .seconds(3600))
         }
-        activityWatchers -= 1
-        if activityWatchers == 0 {
-            topApps = []
-            cpuBusy = nil
-        }
     }
 
-    /// Walks the process list when a visible view shows the result, or a hot moment may be
-    /// under way. Never otherwise.
     private func sampleActivity() async {
+        guard !samplingActivity else { return }
         let now = Date()
-        let elapsed = now.timeIntervalSince(lastActivitySample)
-        // Process CPU time is cumulative, so sampling less often loses nothing but latency.
-        guard elapsed >= (activityWatchers > 0 ? 3.5 : 10) else { return }
-        // After a long pause the previous totals would average over minutes; start afresh.
-        if elapsed > 30 { await activity.reset() }
-        lastActivitySample = now
+        let action = activitySampling.request(at: now, visible: activityWatchers > 0, recording: hotMoments.wantsActivity)
+        guard action != .wait else { return }
+        samplingActivity = true
+        defer { samplingActivity = false }
+        if action == .baseline {
+            cachedActivity = nil
+            await activity.reset()
+        }
         guard let apps = await activity.sample(at: now) else { return }
+        let busiest = Array(apps.prefix(5))
+        let busy = min(apps.reduce(0) { $0 + $1.shareOfMac }, 100)
+        cachedActivity = (busiest, busy)
         if activityWatchers > 0 {
-            topApps = Array(apps.prefix(5))
-            cpuBusy = min(apps.map(\.shareOfMac).reduce(0, +), 100)
+            topApps = busiest
+            cpuBusy = busy
         }
         hotMoments.record(apps)
         log.debug("Sampled app activity (\(self.activityWatchers) visible view(s), hot moment: \(self.hotMoments.wantsActivity))")
