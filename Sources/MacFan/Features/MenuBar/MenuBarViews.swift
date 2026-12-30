@@ -2,28 +2,101 @@ import AppKit
 import MacFanCore
 import SwiftUI
 
-/// What sits in the menu bar. Tabular digits keep its width steady as values change.
+/// The menu bar stays available even before the first sensor sample arrives.
 struct MenuBarLabel: View {
     @Environment(AppModel.self) private var model
     @Environment(Preferences.self) private var preferences
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
+        let readout = MenuBarReadout(content: model.menuBarContent, display: preferences.menuBarDisplay)
+        Image(nsImage: readout.template)
+            .accessibilityLabel(Text(verbatim: readout.description))
+            // Settings take effect now rather than on the next refresh.
+            .onChange(of: preferences.menuBarDisplay) { model.updateMenuBarContent() }
+            .onChange(of: preferences.unit) { model.updateMenuBarContent() }
+            .onChange(of: preferences.menuBarSensorID) { model.updateMenuBarContent() }
+            // Always on screen, so AppKit code (reopen, notification clicks) can open the window through it.
+            .onAppear {
+                let openWindow = openWindow
+                model.windows.openMainWindowAction = { openWindow(id: WindowID.main) }
+            }
+    }
+}
+
+private struct MenuBarReadout: View {
+    let content: MenuBarContent
+    let display: MenuBarDisplay
+
+    // MenuBarExtra extracts a plain title and symbol from SwiftUI labels,
+    // discarding font and frame modifiers. Render the whole label as one template.
+    var template: NSImage {
+        let renderer = ImageRenderer(content: self)
+        renderer.scale = 2
+        let image = renderer.nsImage ?? NSImage(systemSymbolName: "fan", accessibilityDescription: nil) ?? NSImage()
+        image.isTemplate = true
+        image.accessibilityDescription = description
+        return image
+    }
+
+    var description: String {
+        let readings: [String?] = switch display {
+        case .temperature: [content.temperature]
+        case .fanSpeed: [content.rpm.map { "\($0) RPM" } ?? content.temperature]
+        case .both: [content.temperature, content.rpm.map { "\($0) RPM" }]
+        case .iconOnly: []
+        }
+        let severity = content.level.map { String(localized: $0.label) }
+        return (["MacFan", severity] + readings).compactMap { $0 }.joined(separator: ", ")
+    }
+
+    var body: some View {
         HStack(spacing: Theme.Spacing.xs) {
-            Image(systemName: model.menuBarContent.symbol)
-            if let text = model.menuBarContent.text {
-                Text(text).monospacedDigit()
+            if display == .fanSpeed {
+                Image(systemName: "fan")
+            } else {
+                Image(systemName: (content.level ?? .cool).symbol)
+                    .frame(width: 18)
+            }
+            switch display {
+            case .temperature:
+                temperature
+            case .fanSpeed:
+                field(content.rpm ?? content.temperature, sample: 88_888.formatted())
+            case .both:
+                temperature
+                Text("·")
+                field(content.rpm, sample: 88_888.formatted())
+            case .iconOnly:
+                EmptyView()
             }
         }
-        // Settings take effect now rather than on the next refresh.
-        .onChange(of: preferences.menuBarDisplay) { model.updateMenuBarContent() }
-        .onChange(of: preferences.unit) { model.updateMenuBarContent() }
-        .onChange(of: preferences.menuBarSensorID) { model.updateMenuBarContent() }
-        // Always on screen, so AppKit code (reopen, notification clicks) can open the window through it.
-        .onAppear {
-            let openWindow = openWindow
-            model.windows.openMainWindowAction = { openWindow(id: WindowID.main) }
-        }
+        .font(.system(size: 13, weight: .medium).monospacedDigit())
+        .foregroundStyle(.black)
+        .frame(height: 18)
+        .fixedSize()
+    }
+
+    // Two digits fit at the normal menu bar size. Use narrower glyphs for
+    // three digits so crossing 100° never moves adjacent status items.
+    private var temperature: some View {
+        let value = content.temperature ?? "—"
+        return Text(verbatim: value)
+            .lineLimit(1)
+            .fontWidth(value.count > 3 ? .compressed : .standard)
+            .minimumScaleFactor(0.75)
+            .frame(width: 24, alignment: .trailing)
+    }
+
+    /// Reserve the widest reading in the current font and locale. Keep each
+    /// field anchored independently when digit counts or grouping change.
+    private func field(_ value: String?, sample: String) -> some View {
+        Text(verbatim: sample)
+            .hidden()
+            .overlay(alignment: .trailing) {
+                Text(verbatim: value ?? "—")
+                    .fixedSize()
+            }
     }
 }
 
