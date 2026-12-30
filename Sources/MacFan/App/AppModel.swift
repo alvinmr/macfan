@@ -63,7 +63,7 @@ final class AppModel {
     private(set) var cpuBusy: Double?
     /// What the menu bar shows. Assigned only when it changes, so the status item isn't
     /// redrawn on every refresh.
-    private(set) var menuBarContent = MenuBarContent(symbol: "thermometer.medium", text: nil)
+    private(set) var menuBarContent = MenuBarContent()
 
     @ObservationIgnored private var liveSnapshot = HardwareSnapshot.empty
     @ObservationIgnored private var liveHistory = HistoryStore()
@@ -177,12 +177,12 @@ final class AppModel {
         let reading = menuBarReading
         let temperature = reading.map { preferences.unit.format($0.celsius) }
         let rpm = fastestFanRPM.map { Int($0.rounded()).formatted() }
+        let level = reading?.level ?? .cool
         let content = switch preferences.menuBarDisplay {
-        case .temperature: MenuBarContent(symbol: (reading?.level ?? .cool).symbol, text: temperature)
-        case .fanSpeed: MenuBarContent(symbol: "fan", text: rpm ?? temperature)
-        case .both: MenuBarContent(symbol: (reading?.level ?? .cool).symbol,
-                                   text: [temperature, rpm].compactMap { $0 }.joined(separator: " · "))
-        case .iconOnly: MenuBarContent(symbol: (reading?.level ?? .cool).symbol, text: nil)
+        case .temperature: MenuBarContent(level: level, temperature: temperature)
+        case .fanSpeed: MenuBarContent(temperature: rpm == nil ? temperature : nil, rpm: rpm)
+        case .both: MenuBarContent(level: level, temperature: temperature, rpm: rpm)
+        case .iconOnly: MenuBarContent(level: level)
         }
         if content != menuBarContent { menuBarContent = content }
     }
@@ -408,8 +408,9 @@ final class AppModel {
 }
 
 struct MenuBarContent: Equatable {
-    let symbol: String
-    let text: String?
+    var level: TemperatureLevel = .cool
+    var temperature: String?
+    var rpm: String?
 }
 
 // MARK: - Diagnostics
