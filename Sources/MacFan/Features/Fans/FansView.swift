@@ -7,7 +7,7 @@ struct FansView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Spacing.xl) {
-                if model.snapshot.fans.isEmpty && model.hasStarted {
+                if model.snapshot.fans.isEmpty && model.hasStarted && (model.snapshot.expectedFanCount ?? 0) == 0 {
                     ContentUnavailableView(
                         "This Mac has no fans",
                         systemImage: "fan.slash",

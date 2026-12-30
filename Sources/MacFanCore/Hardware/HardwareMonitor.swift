@@ -21,6 +21,7 @@ public actor HardwareMonitor {
     private let smc: SMCConnection?
     private let sensorProvider: CompositeSensorProvider
     private let fanControl: SMCFanControl<SMCConnection>?
+    private var expectedFanCount = 0
     private var sensors: [Sensor]?
     private var battery: (date: Date, info: BatteryInfo?)?
 
@@ -37,7 +38,7 @@ public actor HardwareMonitor {
     public func snapshot(at date: Date = Date()) -> HardwareSnapshot {
         let sampleStarted = ContinuousClock.now
         let sensors = self.sensors ?? discover()
-        return HardwareSnapshot(
+        var snapshot = HardwareSnapshot(
             date: date,
             readings: sensorProvider.read(sensors),
             fans: readFans(),
@@ -45,6 +46,8 @@ public actor HardwareMonitor {
             systemPower: readSystemPower(),
             sampleStarted: sampleStarted
         )
+        snapshot.expectedFanCount = expectedFanCount
+        return snapshot
     }
 
     /// Forgets known sensors and searches again, e.g. after an external drive is attached.
@@ -65,14 +68,16 @@ public actor HardwareMonitor {
     }
 
     private func readFans() -> [FanStatus] {
-        guard let readings = try? fanControl?.readings() else { return [] }
-        return readings.map { reading in
+        guard let fanControl, let count = try? fanControl.fanCount() else { return [] }
+        expectedFanCount = max(expectedFanCount, count)
+        return (0..<count).compactMap { index in
+            guard let reading = fanControl.reading(fan: index) else { return nil }
             // Unknown limits are shown as best-effort numbers but flagged, so MacFan never
             // takes manual control of a fan whose safe range it doesn't know.
             let limits = reading.validLimits
             return FanStatus(
                 index: reading.index,
-                name: FanStatus.name(forIndex: reading.index, count: readings.count),
+                name: FanStatus.name(forIndex: reading.index, count: expectedFanCount),
                 currentRPM: reading.actualRPM,
                 minimumRPM: limits?.lowerBound ?? 0,
                 maximumRPM: limits?.upperBound ?? reading.actualRPM,

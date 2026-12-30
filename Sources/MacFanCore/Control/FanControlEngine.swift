@@ -53,14 +53,16 @@ public final class FanControlEngine {
     @ObservationIgnored private var generation = 0
     @ObservationIgnored private var lastWake: ContinuousClock.Instant?
     @ObservationIgnored private let commander: any FanCommanding
+    @ObservationIgnored private var expectedFanCount = 0
 
     public init(commander: any FanCommanding) {
         self.commander = commander
     }
 
     public func update(settings: CoolingSettings, snapshot: HardwareSnapshot) async {
-        guard !isSuspended, !snapshot.fans.isEmpty else { return }
+        guard !isSuspended else { return }
         let started = generation
+        expectedFanCount = max(expectedFanCount, snapshot.expectedFanCount ?? 0, snapshot.fans.count)
 
         // A tick can span sleep while awaiting hardware or app activity. Never feed
         // that sample into the curve or emergency recovery after wake.
@@ -82,6 +84,16 @@ public final class FanControlEngine {
             }
 
         case .manual(let speed, let temperature):
+            // Track thermal emergencies even when RPM data is incomplete. Only
+            // manual writes need the full set, since they share one watchdog.
+            guard expectedFanCount > 0 else { return }
+            guard snapshot.fans.count == expectedFanCount,
+                  snapshot.fans.enumerated().allSatisfy({ $0.offset == $0.element.index }) else {
+                curveTemperature = nil
+                guard await returnToSystem(), generation == started else { return }
+                state = .failed("Missing fan speed readings")
+                return
+            }
             curveTemperature = temperature
             guard commander.isReady else {
                 state = .needsHelper
