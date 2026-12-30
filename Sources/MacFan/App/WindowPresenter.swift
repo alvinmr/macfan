@@ -19,7 +19,13 @@ final class WindowPresenter {
     func update() {
         let wanted: NSApplication.ActivationPolicy = showsDockIcon() ? .regular : .accessory
         guard NSApp.activationPolicy() != wanted else { return }
-        NSApp.setActivationPolicy(wanted)
+        guard NSApp.setActivationPolicy(wanted) else { return }
+        // Promoting a visible Settings or main window also needs a menu handoff.
+        if wanted == .regular, NSApp.windows.contains(where: {
+            $0.isVisible && $0.styleMask.contains(.titled) && !($0 is NSPanel)
+        }) {
+            NSApp.activate()
+        }
     }
 
     /// Shows the main window in front of everything, whatever state MacFan was left in:
