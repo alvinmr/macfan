@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.7.1](https://github.com/alvinmr/macfan/compare/v0.7.0...v0.7.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* Keep fan control with macOS until each sensor that reached a critical temperature reports that it has cooled down. ([#27](https://github.com/alvinmr/macfan/pull/27)) ([bad3443](https://github.com/alvinmr/macfan/commit/bad3443087089e084136d92f5f537a5c722a13fa))
+* Refresh readings immediately after wake and ignore pre-sleep samples when setting fan speeds. ([#29](https://github.com/alvinmr/macfan/pull/29)) ([1255cdf](https://github.com/alvinmr/macfan/commit/1255cdf2228f96461134e8e94c2dd5bba0b77e23))
+* Keep the menu bar panel at a stable height while measuring CPU activity. ([#26](https://github.com/alvinmr/macfan/pull/26)) ([7efa45e](https://github.com/alvinmr/macfan/commit/7efa45e06469eb77a68fde982e5ec365e5a4c8ec))
+* Exclude M3 Pro thermal control values that could make the CPU appear stuck near 71 °C and affect Smart Curve. ([#32](https://github.com/alvinmr/macfan/pull/32)) ([4b5f8e1](https://github.com/alvinmr/macfan/commit/4b5f8e18c34d959502f57914296023ea40cd1c0a))
+
 ## [0.7.0](https://github.com/alvinmr/macfan/compare/v0.6.0...v0.7.0) (2026-12-01)
 
 

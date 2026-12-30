@@ -54,6 +54,7 @@ public final class FanControlEngine {
     @ObservationIgnored private var isSuspended = false
     /// Bumped by `suspend()`. An update started under an older generation stops at its next `await`.
     @ObservationIgnored private var generation = 0
+    @ObservationIgnored private var lastWake: ContinuousClock.Instant?
     @ObservationIgnored private let commander: any FanCommanding
 
     public init(commander: any FanCommanding, now: @escaping () -> ContinuousClock.Instant = { .now }) {
@@ -65,7 +66,16 @@ public final class FanControlEngine {
         guard !isSuspended, !snapshot.fans.isEmpty else { return }
         let started = generation
 
-        switch planner.decide(settings: settings, snapshot: snapshot) {
+        // A tick can span sleep while awaiting hardware or app activity. Never feed
+        // that sample into the curve or emergency recovery after wake.
+        let decision: CoolingDecision
+        if let lastWake, snapshot.sampleStarted < lastWake {
+            guard settings.mode == .automatic else { return }
+            decision = .system(.userChoice)
+        } else {
+            decision = planner.decide(settings: settings, snapshot: snapshot)
+        }
+        switch decision {
         case .system(let reason):
             curveTemperature = nil
             guard await returnToSystem(), generation == started else { return }
@@ -128,6 +138,7 @@ public final class FanControlEngine {
     }
 
     public func resume() {
+        lastWake = .now
         isSuspended = false
         verifier = FanRPMVerifier()
     }
