@@ -64,21 +64,20 @@ public final class FanControlEngine {
     public func update(settings: CoolingSettings, snapshot: HardwareSnapshot) async {
         guard !isSuspended else { return }
         let started = generation
+
+        // Record fresh thermal readings even if a pending restore fails. A stale
+        // sample may trigger a hand-back but cannot update the planner.
+        let decision: CoolingDecision?
+        if let lastWake, snapshot.sampleStarted < lastWake {
+            decision = settings.mode == .automatic ? .system(.userChoice) : nil
+        } else {
+            decision = planner.decide(settings: settings, snapshot: snapshot)
+        }
         if ownership == .restorePending {
             guard await returnToSystem(), generation == started else { return }
             state = .system
         }
-        guard !snapshot.fans.isEmpty else { return }
-
-        // A tick can span sleep while awaiting hardware or app activity. Never feed
-        // that sample into the curve or emergency recovery after wake.
-        let decision: CoolingDecision
-        if let lastWake, snapshot.sampleStarted < lastWake {
-            guard settings.mode == .automatic else { return }
-            decision = .system(.userChoice)
-        } else {
-            decision = planner.decide(settings: settings, snapshot: snapshot)
-        }
+        guard let decision else { return }
         switch decision {
         case .system(let reason):
             curveTemperature = nil
@@ -100,6 +99,7 @@ public final class FanControlEngine {
                 await returnToSystem()
                 return
             }
+            guard !snapshot.fans.isEmpty else { return }
             ownership = .manual
             do {
                 // Sent every tick even when unchanged: it doubles as the helper's heartbeat.

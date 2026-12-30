@@ -168,6 +168,40 @@ struct FanControlEngineTests {
         #expect(commander.log.suffix(3) == ["target 0", "target 1", "restore"])
     }
 
+    @Test(arguments: [CoolingMode.fixed, .curve])
+    func `a failed wake retry still records a critical CPU`(mode: CoolingMode) async {
+        let commander = FakeCommander()
+        let engine = FanControlEngine(commander: commander)
+        var config = settings(mode)
+        config.source = .hottestOverall
+        let battery = Fixtures.reading(30, category: .battery)
+        let cool = Fixtures.reading(94, id: "cpu")
+        let beforeSleep = Fixtures.snapshot([cool, battery])
+        await engine.update(settings: config, snapshot: beforeSleep)
+        commander.failRestore = true
+        engine.suspend()
+        engine.resume()
+
+        let hot = Fixtures.snapshot([Fixtures.reading(100, id: "cpu"), battery])
+        await engine.update(settings: config, snapshot: hot)
+        #expect(commander.log == ["target 0", "restore (blocking)", "restore"])
+        #expect(engine.state == .failed("Couldn't give the fans back to macOS"))
+
+        commander.failRestore = false
+        await engine.update(settings: config, snapshot: Fixtures.snapshot([battery]))
+        #expect(engine.state == .emergency)
+        #expect(commander.log == ["target 0", "restore (blocking)", "restore", "restore"])
+        let restored = commander.log
+        await engine.update(settings: config, snapshot: beforeSleep)
+        for cpu in [Fixtures.reading(94, id: "other"), Fixtures.reading(95, id: "cpu")] {
+            await engine.update(settings: config, snapshot: Fixtures.snapshot([cpu, battery]))
+            #expect(engine.state == .emergency)
+            #expect(commander.log == restored)
+        }
+        await engine.update(settings: config, snapshot: Fixtures.snapshot([cool, battery]))
+        #expect(commander.log == restored + ["target 0"])
+    }
+
     @Test func `failed sleep restoration blocks manual targets until confirmed`() async {
         let commander = FakeCommander()
         let engine = FanControlEngine(commander: commander)
