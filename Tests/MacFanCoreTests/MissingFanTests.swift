@@ -20,6 +20,35 @@ struct MissingFanTests {
         #expect(commander.log == ["restore", "restore"])
     }
 
+    @Test(arguments: [CoolingMode.fixed, .curve])
+    func `restored RPM readings cannot clear a missing CPU emergency`(mode: CoolingMode) async {
+        let commander = FakeCommander()
+        let engine = FanControlEngine(commander: commander)
+        var settings = CoolingSettings()
+        settings.mode = mode
+        settings.source = .hottestOverall
+        let both = [Fixtures.fan(index: 0), Fixtures.fan(index: 1)]
+        let battery = Fixtures.reading(30, category: .battery)
+        let cool = Fixtures.reading(94, id: "cpu")
+        let complete = Fixtures.snapshot([cool, battery], fans: both)
+        await engine.update(settings: settings, snapshot: complete)
+
+        let hot = Fixtures.snapshot([Fixtures.reading(100, id: "cpu"), battery], fans: [both[0]])
+        await engine.update(settings: settings, snapshot: hot)
+        let restored = ["target 0", "target 1", "restore"]
+        #expect(commander.log == restored)
+        for readings in [[battery], [Fixtures.reading(94, id: "other")], [Fixtures.reading(95, id: "cpu")]] {
+            await engine.update(settings: settings, snapshot: Fixtures.snapshot(readings, fans: both))
+            #expect(engine.state == .emergency)
+            #expect(commander.log == restored)
+        }
+
+        await engine.update(settings: settings, snapshot: Fixtures.snapshot([cool], fans: [both[1]]))
+        #expect(commander.log == restored)
+        await engine.update(settings: settings, snapshot: complete)
+        #expect(commander.log == restored + ["target 0", "target 1"])
+    }
+
     @Test(arguments: [0, 1, 2])
     func `losing either or both fans stops all targets`(remaining: Int) async {
         let commander = FakeCommander()
