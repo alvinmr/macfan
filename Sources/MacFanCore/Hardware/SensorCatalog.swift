@@ -90,6 +90,17 @@ public enum SensorCatalog {
         .map(\.pattern)
         .filter { !$0.contains("?") }
 
+    /// A floating-point SMC key can be a controller setting. Exclude these before
+    /// discovery so even a saved curve or a pinned sensor can't use a setpoint.
+    public static func classify(smcKey key: String, chip: String?) -> Classification? {
+        // M3 Pro (Mac15,7): the two control blocks include Tf16 and Tf26, which
+        // stay fixed while Te/Tp temperatures change. Other chips reuse Tf keys.
+        if chip == "Apple M3 Pro", key.hasPrefix("Tf1") || key.hasPrefix("Tf2") {
+            return nil
+        }
+        return classify(smcKey: key)
+    }
+
     public static func classify(smcKey key: String) -> Classification {
         if let rule = smcRules.first(where: { matches(key, pattern: $0.pattern) }) {
             return Classification(category: rule.category, nameTemplate: rule.name, isIdentified: true)
