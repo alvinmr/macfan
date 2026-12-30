@@ -105,7 +105,7 @@ final class Preferences {
         menuBarDisplay = defaults.string(forKey: Key.menuBarDisplay).flatMap(MenuBarDisplay.init) ?? .temperature
         menuBarSensorID = defaults.string(forKey: Key.menuBarSensorID)
         showsUnidentifiedSensors = defaults.bool(forKey: Key.showsUnidentifiedSensors)
-        showsDockIcon = defaults.object(forKey: Key.showsDockIcon) as? Bool ?? true
+        showsDockIcon = defaults.bool(forKey: Key.showsDockIcon)
         alertsEnabled = defaults.bool(forKey: Key.alertsEnabled)
         alertThreshold = Self.validated(defaults.object(forKey: Key.alertThreshold), allowed: Set((70...105).map(Double.init)), default: 95)
         loggingEnabled = defaults.bool(forKey: Key.loggingEnabled)
