@@ -237,11 +237,12 @@ private struct ActivityCard: View {
 }
 
 struct AppActivityRow: View {
+    static let iconSize: CGFloat = 20
     let app: AppActivity
 
     var body: some View {
         HStack(spacing: Theme.Spacing.s) {
-            AppIcon(app: app, size: 20)
+            AppIcon(app: app, size: Self.iconSize)
             Text(app.displayName).lineLimit(1)
             Spacer(minLength: Theme.Spacing.s)
             // The whole bar is the whole Mac, so lengths add up the way the numbers do.

@@ -24,13 +24,13 @@ final class SMCSensorProvider: SensorProvider {
 
         let found: [(key: String, classification: SensorCatalog.Classification)] = keys
             .filter { $0.name.hasPrefix("T") }
-            .filter { key in
+            .compactMap { key in
                 guard let info = try? smc.info(for: key), SensorCatalog.isTemperatureType(info.dataType),
-                      let value = smc.double(key)
-                else { return false }
-                return SensorCatalog.isPlausible(celsius: value)
+                      let value = smc.double(key), SensorCatalog.isPlausible(celsius: value),
+                      let classification = SensorCatalog.classify(smcKey: key.name, chip: HardwareMonitor.chipName)
+                else { return nil }
+                return (key.name, classification)
             }
-            .map { ($0.name, SensorCatalog.classify(smcKey: $0.name)) }
             .sorted { $0.key < $1.key }
 
         let names = SensorNaming.resolve(found.map(\.classification.nameTemplate))
