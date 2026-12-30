@@ -9,7 +9,8 @@ struct MenuBarLabel: View {
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        let readout = MenuBarReadout(content: model.menuBarContent, display: preferences.menuBarDisplay)
+        let readout = MenuBarReadout(content: model.menuBarContent, display: preferences.menuBarDisplay,
+                                     showsThermometer: preferences.showsMenuBarThermometer)
         Image(nsImage: readout.template)
             .accessibilityLabel(Text(verbatim: readout.description))
             // Settings take effect now rather than on the next refresh.
@@ -27,6 +28,7 @@ struct MenuBarLabel: View {
 private struct MenuBarReadout: View {
     let content: MenuBarContent
     let display: MenuBarDisplay
+    let showsThermometer: Bool
 
     // MenuBarExtra extracts a plain title and symbol from SwiftUI labels,
     // discarding font and frame modifiers. Render the whole label as one template.
@@ -53,7 +55,7 @@ private struct MenuBarReadout: View {
         HStack(spacing: Theme.Spacing.xs) {
             if display == .fanSpeed {
                 Image(systemName: "fan")
-            } else {
+            } else if display == .iconOnly || showsThermometer {
                 Image(systemName: content.level.symbol)
                     .frame(width: 18)
             }
@@ -79,6 +81,7 @@ private struct MenuBarReadout: View {
     private var temperature: some View {
         let value = content.temperature ?? "—"
         return Text(verbatim: value)
+            .underline(content.level == .critical && !showsThermometer)
             .lineLimit(1)
             .minimumScaleFactor(0.75)
             .frame(width: 32, alignment: .trailing)

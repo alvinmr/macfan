@@ -25,6 +25,10 @@ final class Preferences {
         didSet { defaults.set(menuBarDisplay.rawValue, forKey: Key.menuBarDisplay) }
     }
 
+    var showsMenuBarThermometer: Bool {
+        didSet { defaults.set(showsMenuBarThermometer, forKey: Key.showsMenuBarThermometer) }
+    }
+
     /// Sensor shown in the menu bar; `nil` means the hottest CPU sensor.
     var menuBarSensorID: String? {
         didSet { defaults.set(menuBarSensorID, forKey: Key.menuBarSensorID) }
@@ -103,6 +107,7 @@ final class Preferences {
         // Numbers read from disk are only trusted if they're one of the values the UI offers.
         refreshInterval = Self.validated(defaults.object(forKey: Key.refreshInterval), allowed: [1, 2, 5], default: 2)
         menuBarDisplay = defaults.string(forKey: Key.menuBarDisplay).flatMap(MenuBarDisplay.init) ?? .temperature
+        showsMenuBarThermometer = defaults.bool(forKey: Key.showsMenuBarThermometer)
         menuBarSensorID = defaults.string(forKey: Key.menuBarSensorID)
         showsUnidentifiedSensors = defaults.bool(forKey: Key.showsUnidentifiedSensors)
         showsDockIcon = defaults.object(forKey: Key.showsDockIcon) as? Bool ?? true
@@ -137,6 +142,7 @@ final class Preferences {
         static let unit = "unit"
         static let refreshInterval = "refreshInterval"
         static let menuBarDisplay = "menuBarDisplay"
+        static let showsMenuBarThermometer = "showsMenuBarThermometer"
         static let menuBarSensorID = "menuBarSensorID"
         static let showsUnidentifiedSensors = "showsUnidentifiedSensors"
         static let showsDockIcon = "showsDockIcon"

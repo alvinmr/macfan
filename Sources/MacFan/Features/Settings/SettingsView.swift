@@ -53,6 +53,9 @@ private struct GeneralSettings: View {
                     Text("Both").tag(MenuBarDisplay.both)
                     Text("Icon only").tag(MenuBarDisplay.iconOnly)
                 }
+                if preferences.menuBarDisplay == .temperature || preferences.menuBarDisplay == .both {
+                    Toggle("Show thermometer next to temperature", isOn: $preferences.showsMenuBarThermometer)
+                }
                 LabeledContent("Menu bar sensor") {
                     HStack {
                         Text(menuBarSensorName).foregroundStyle(.secondary)
