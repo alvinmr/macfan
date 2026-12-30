@@ -213,6 +213,7 @@ final class AppModel {
         defer {
             activityWatchers -= 1
             if activityWatchers == 0 {
+                activitySampling.pause()
                 topApps = []
                 cpuBusy = nil
             }
@@ -246,6 +247,10 @@ final class AppModel {
         defer { samplingActivity = false }
         if action == .baseline {
             cachedActivity = nil
+            if activityWatchers > 0 {
+                topApps = []
+                cpuBusy = nil
+            }
             await activity.reset()
         }
         guard let apps = await activity.sample(at: now) else { return }
@@ -413,6 +418,7 @@ final class AppModel {
         observers.append(workspace.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated {
                 let model = AppModel.shared
+                model.activitySampling.pause()
                 model.cooling.resume()
                 model.refreshNow()
             }

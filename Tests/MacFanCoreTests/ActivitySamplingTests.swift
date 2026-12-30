@@ -29,6 +29,18 @@ struct ActivitySamplingTests {
         #expect(!sampling.canReuse(at: start + 61, refreshInterval: 5))
     }
 
+    @Test func `slow visible ticks continue measuring until a real pause`() {
+        var sampling = ActivitySampling()
+        #expect(sampling.request(at: start, visible: true, recording: false) == .baseline)
+        for offset in [0.65, 12, 24, 36, 48, 90] {
+            #expect(sampling.request(at: start + offset, visible: true, recording: false) == .measure)
+        }
+        // No tick runs while the panel is closed and no hot moment is active.
+        sampling.pause()
+        #expect(sampling.request(at: start + 102, visible: true, recording: false) == .baseline)
+        #expect(sampling.request(at: start + 114, visible: true, recording: false) == .measure)
+    }
+
     @Test func `hot moments keep their background cadence and share measurements`() {
         var sampling = ActivitySampling()
         #expect(sampling.request(at: start, visible: false, recording: true) == .baseline)
