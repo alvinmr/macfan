@@ -76,12 +76,15 @@ private struct MenuBarReadout: View {
         .fixedSize()
     }
 
+    // Two digits fit at the normal menu bar size. Use narrower glyphs for
+    // three digits so crossing 100° never moves adjacent status items.
     private var temperature: some View {
         let value = content.temperature ?? "—"
         return Text(verbatim: value)
             .lineLimit(1)
+            .fontWidth(value.count > 3 ? .compressed : .standard)
             .minimumScaleFactor(0.75)
-            .frame(width: 32, alignment: .trailing)
+            .frame(width: 24, alignment: .trailing)
     }
 
     /// Reserve the widest reading in the current font and locale. Keep each
